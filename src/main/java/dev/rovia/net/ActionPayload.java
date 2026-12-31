@@ -14,6 +14,13 @@ public record ActionPayload(int action) implements CustomPacketPayload {
     public static final int BLOCK_ON = 6;
     public static final int BLOCK_OFF = 7;
     public static final int THROW = 8;
+    public static final int MECH_LEFT = 9;
+    public static final int MECH_RIGHT = 10;
+    public static final int MECH_RIP = 11;
+    public static final int MECH_BOOST = 12;
+    public static final int MECH_HANGAR = 13;
+    /** Choosing a part is this, plus ten times the slot, plus the part number. */
+    public static final int MECH_EQUIP = 100;
 
     public static final Type<ActionPayload> TYPE = new Type<>(Rovia.id("action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ActionPayload> CODEC =

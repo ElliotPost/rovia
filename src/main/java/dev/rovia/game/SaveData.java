@@ -27,10 +27,16 @@ public final class SaveData {
         public long coins = 100;
         /** Egg type plus one on each nest pad; 0 is empty. */
         public int[] eggs = new int[6];
+        public int[] mech = new int[dev.rovia.core.MechParts.SLOTS];
+        public long mechOwned;
+        public long scrap = 100;
+        public int mechKills;
     }
 
     private static final class Data {
-        boolean arenaBuilt;
+        /** The arena map was redesigned; older worlds get the new one at a new spot. */
+        boolean cityBuilt;
+        boolean foundryBuilt;
         boolean heistBuilt;
         Map<String, PlayerData> players = new HashMap<>();
     }
@@ -80,11 +86,20 @@ public final class SaveData {
     }
 
     public static boolean arenaBuilt() {
-        return data.arenaBuilt;
+        return data.cityBuilt;
     }
 
     public static void setArenaBuilt() {
-        data.arenaBuilt = true;
+        data.cityBuilt = true;
+        save();
+    }
+
+    public static boolean foundryBuilt() {
+        return data.foundryBuilt;
+    }
+
+    public static void setFoundryBuilt() {
+        data.foundryBuilt = true;
         save();
     }
 

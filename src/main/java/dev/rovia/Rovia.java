@@ -9,6 +9,9 @@ import dev.rovia.net.ActionPayload;
 import dev.rovia.net.AnimationPayload;
 import dev.rovia.net.StatePayload;
 import java.util.Locale;
+import dev.rovia.net.MechPayload;
+import dev.rovia.net.HangarPayload;
+import dev.rovia.game.MechBattles;
 import net.minecraft.world.InteractionHand;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -46,13 +49,24 @@ public final class Rovia implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(StatePayload.TYPE, StatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(AnimationPayload.TYPE, AnimationPayload.CODEC);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-                !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity));
+                !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity) && !MechBattles.isMech(entity));
+        PayloadTypeRegistry.playS2C().register(MechPayload.TYPE, MechPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(HangarPayload.TYPE, HangarPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
-                (payload, context) -> Battlegrounds.act(context.player(), payload.action()));
+                (payload, context) -> {
+                    if (payload.action() >= ActionPayload.MECH_LEFT) {
+                        MechBattles.act(context.player(), payload.action());
+                    } else {
+                        Battlegrounds.act(context.player(), payload.action());
+                    }
+                });
 
         // Punches and clicks belong to whichever game the player is in; anything else is vanilla.
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (player instanceof ServerPlayer attacker) {
+                if (MechBattles.isPilot(attacker)) {
+                    return InteractionResult.SUCCESS;
+                }
                 if (Battlegrounds.isFighter(attacker) && entity instanceof LivingEntity target) {
                     Battlegrounds.punch(attacker, target);
                     return InteractionResult.SUCCESS;
@@ -106,6 +120,10 @@ public final class Rovia implements ModInitializer {
                     .then(arena)
                     .then(Commands.literal(Games.HEIST).executes(context -> {
                         Games.joinHeist(context.getSource().getPlayerOrException());
+                        return 1;
+                    }))
+                    .then(Commands.literal(Games.MECH).executes(context -> {
+                        Games.joinMech(context.getSource().getPlayerOrException());
                         return 1;
                     }))
                     .then(Commands.literal("leave").executes(context -> {

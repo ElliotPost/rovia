@@ -13,20 +13,23 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /** Which game each player is in, and moving between them. */
 public final class Games {
     public static final String ARENA = "arena";
     public static final String HEIST = "sag";
-    /** Both maps float high above the overworld, well away from spawn. */
-    static final BlockPos ARENA_CENTER = new BlockPos(3000, 200, 3000);
+    public static final String MECH = "mech";
+    /** The maps float high above the overworld, well away from spawn. */
+    static final BlockPos ARENA_CENTER = new BlockPos(3000, 200, 4200);
     static final BlockPos HEIST_CENTER = new BlockPos(3000, 200, 3400);
+    static final BlockPos MECH_CENTER = new BlockPos(3000, 200, 3800);
 
     private static final List<Entity> STALE = new ArrayList<>();
     private static long ticks;
 
     public static boolean isPlaying(Entity entity) {
-        return Battlegrounds.isFighter(entity) || EggHeist.isPlaying(entity);
+        return Battlegrounds.isFighter(entity) || EggHeist.isPlaying(entity) || MechBattles.isPilot(entity);
     }
 
     /** Joins the arena, with the last used fighter when none is named. */
@@ -40,7 +43,8 @@ public final class Games {
             }
             fighter = Fighter.BREAKER;
         }
-        boolean alreadyThere = ARENA.equals(data.game);
+        // Someone saved on the old map is moved to the new one.
+        boolean alreadyThere = ARENA.equals(data.game) && player.distanceToSqr(Vec3.atCenterOf(ARENA_CENTER)) < 120 * 120;
         enter(player, data, ARENA);
         data.fighter = fighter.name();
         ServerLevel level = overworld(player);
@@ -64,6 +68,22 @@ public final class Games {
             SaveData.setHeistBuilt();
         }
         EggHeist.join(player, level);
+        SaveData.save();
+    }
+
+    public static void joinMech(ServerPlayer player) {
+        SaveData.PlayerData data = SaveData.of(player.getUUID());
+        boolean alreadyThere = MECH.equals(data.game);
+        enter(player, data, MECH);
+        ServerLevel level = overworld(player);
+        if (!SaveData.foundryBuilt()) {
+            FoundryMap.build(level, MECH_CENTER);
+            SaveData.setFoundryBuilt();
+        }
+        if (!alreadyThere) {
+            teleport(player, level, MECH_CENTER.getX() + 0.5, MECH_CENTER.getY() + 1, MECH_CENTER.getZ() - 13.5);
+        }
+        MechBattles.join(player);
         SaveData.save();
     }
 
@@ -97,12 +117,17 @@ public final class Games {
     public static void stop(ServerPlayer player) {
         Battlegrounds.leave(player);
         EggHeist.leave(player);
+        MechBattles.leave(player);
     }
 
     /** Puts a returning player back into the game they logged out of. */
     public static void resume(ServerPlayer player) {
         String game = SaveData.of(player.getUUID()).game;
-        if (ARENA.equals(game)) {
+        // Anything a mech left on a player who logged out is taken off first.
+        MechBattles.strip(player);
+        if (MECH.equals(game)) {
+            joinMech(player);
+        } else if (ARENA.equals(game)) {
             joinArena(player, null);
         } else if (HEIST.equals(game)) {
             joinHeist(player);
@@ -116,6 +141,9 @@ public final class Games {
             teleport(player, level, ARENA_CENTER.getX() + 0.5, ARENA_CENTER.getY() + 1, ARENA_CENTER.getZ() + 0.5);
         } else if (HEIST.equals(game)) {
             EggHeist.sendHome(player, level);
+        } else if (MECH.equals(game)) {
+            teleport(player, level, MECH_CENTER.getX() + 0.5, MECH_CENTER.getY() + 1, MECH_CENTER.getZ() - 13.5);
+            MechBattles.join(player);
         }
     }
 
@@ -130,6 +158,7 @@ public final class Games {
         STALE.clear();
         Battlegrounds.tick(server);
         EggHeist.tick(server);
+        MechBattles.tick(server);
         if (++ticks % 100 == 0) {
             SaveData.save();
         }
@@ -141,6 +170,7 @@ public final class Games {
         TrashCans.clear();
         Panel.clear();
         EggHeist.clear();
+        MechBattles.clear();
         Battlegrounds.clear();
         STALE.clear();
         Props.forgetAll();

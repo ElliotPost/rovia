@@ -42,6 +42,11 @@ public final class Props {
         return add(level, box);
     }
 
+    /** Tracks an entity made elsewhere, so it is cleaned up like any prop. */
+    static <T extends Entity> T adopt(ServerLevel level, T entity) {
+        return add(level, entity);
+    }
+
     private static <T extends Entity> T add(ServerLevel level, T entity) {
         entity.addTag(TAG);
         LIVE.add(entity.getUUID());

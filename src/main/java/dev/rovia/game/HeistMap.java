@@ -74,6 +74,15 @@ final class HeistMap {
         for (int stall = 0; stall < 3; stall++) {
             place(level, pedestal(stall).below(), Blocks.QUARTZ_PILLAR);
         }
+        // Lamp posts along the market road.
+        for (int x = -28; x <= 28; x += 14) {
+            for (int z : new int[] {-4, 4}) {
+                for (int y = 1; y <= 3; y++) {
+                    place(level, center.offset(x, y, z), Blocks.DARK_OAK_FENCE);
+                }
+                place(level, center.offset(x, 4, z), Blocks.SEA_LANTERN);
+            }
+        }
     }
 
     private static void place(ServerLevel level, BlockPos pos, Block block) {

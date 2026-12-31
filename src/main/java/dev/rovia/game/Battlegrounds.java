@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -86,6 +87,8 @@ public final class Battlegrounds {
             state.blocking = action == ActionPayload.BLOCK_ON;
         } else if (action == ActionPayload.DASH) {
             if (state.useDash(now)) {
+                ((ServerLevel) player.level()).sendParticles(ParticleTypes.CLOUD,
+                        player.getX(), player.getY() + 0.5, player.getZ(), 15, 0.3, 0.3, 0.3, 0.05);
                 launch(player, look(player).scale(1.6).add(0, 0.15, 0));
             }
         } else {
@@ -192,6 +195,23 @@ public final class Battlegrounds {
             return;
         }
         launch(target, away.scale(knockback).add(0, lift, 0));
+        // Heavy blows kick up whatever the target is standing on.
+        if (damage >= 4) {
+            var ground = level.getBlockState(target.blockPosition().below());
+            if (!ground.isAir()) {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground),
+                        target.getX(), target.getY() + 0.2, target.getZ(), 40, 1.2, 0.2, 1.2, 0.2);
+            }
+            level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1, target.getZ(),
+                    1, 0, 0, 0, 0);
+            level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ANVIL_LAND,
+                    SoundSource.PLAYERS, 0.25f, 0.6f);
+        }
+        if (!target.isAlive()) {
+            attacker.sendSystemMessage(Component.literal("K.O. " + target.getName().getString()), true);
+            level.sendParticles(ParticleTypes.EXPLOSION, target.getX(), target.getY() + 1, target.getZ(),
+                    3, 0.4, 0.4, 0.4, 0);
+        }
         level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1, target.getZ(), 10, 0.3, 0.3, 0.3, 0.1);
         state.charge(damage);
         if (defender != null) {

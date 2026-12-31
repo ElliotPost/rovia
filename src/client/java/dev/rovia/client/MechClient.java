@@ -1,0 +1,156 @@
+package dev.rovia.client;
+
+import static dev.rovia.core.MechParts.*;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.rovia.net.ActionPayload;
+import dev.rovia.net.HangarPayload;
+import dev.rovia.net.MechPayload;
+import java.util.HashMap;
+import java.util.Map;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import org.lwjgl.glfw.GLFW;
+
+/** Mech state on the client: what to draw, the pilot's controls and the damage display. */
+public final class MechClient {
+    private static final Map<Integer, MechPayload> MECHS = new HashMap<>();
+    static HangarPayload hangar = new HangarPayload(0, 0, 0, false);
+    private static CameraType cameraBefore;
+
+    static MechPayload mech(int entityId) {
+        return MECHS.get(entityId);
+    }
+
+    public static boolean piloting() {
+        Minecraft client = Minecraft.getInstance();
+        return client.player != null && MECHS.containsKey(client.player.getId());
+    }
+
+    static void register(KeyMapping.Category category) {
+        KeyMapping rip = key(category, "rip", GLFW.GLFW_KEY_G);
+        KeyMapping boost = key(category, "boost", GLFW.GLFW_KEY_R);
+        KeyMapping openHangar = key(category, "hangar", GLFW.GLFW_KEY_H);
+
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof AvatarRenderer<?> avatar) {
+                helper.register(new MechLayer(avatar));
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(MechPayload.TYPE, (payload, context) -> {
+            if (payload.loadout() < 0) {
+                MECHS.remove(payload.entityId());
+            } else {
+                MECHS.put(payload.entityId(), payload);
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(HangarPayload.TYPE, (payload, context) -> {
+            hangar = payload;
+            if (payload.open()) {
+                context.client().setScreen(new HangarScreen());
+            }
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+            MECHS.clear();
+            restoreCamera(client);
+        }));
+        HudElementRegistry.addLast(dev.rovia.Rovia.id("mech"), (graphics, delta) -> drawHud(graphics));
+
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (!piloting()) {
+                restoreCamera(client);
+                return;
+            }
+            // A mech is flown from behind, so you can see it.
+            if (cameraBefore == null) {
+                cameraBefore = client.options.getCameraType();
+            }
+            client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            boolean left = false;
+            boolean right = false;
+            while (client.options.keyAttack.consumeClick()) {
+                left = true;
+            }
+            while (client.options.keyUse.consumeClick()) {
+                right = true;
+            }
+            if (client.screen == null) {
+                // Holding a button keeps swinging; the server enforces the cooldown.
+                if (left || client.options.keyAttack.isDown()) {
+                    send(ActionPayload.MECH_LEFT);
+                }
+                if (right || client.options.keyUse.isDown()) {
+                    send(ActionPayload.MECH_RIGHT);
+                }
+                client.options.keyAttack.setDown(false);
+            }
+            while (rip.consumeClick()) {
+                send(ActionPayload.MECH_RIP);
+            }
+            while (boost.consumeClick()) {
+                send(ActionPayload.MECH_BOOST);
+            }
+            while (openHangar.consumeClick()) {
+                send(ActionPayload.MECH_HANGAR);
+            }
+        });
+    }
+
+    private static void restoreCamera(Minecraft client) {
+        if (cameraBefore != null) {
+            client.options.setCameraType(cameraBefore);
+            cameraBefore = null;
+        }
+    }
+
+    static void send(int action) {
+        if (ClientPlayNetworking.canSend(ActionPayload.TYPE)) {
+            ClientPlayNetworking.send(new ActionPayload(action));
+        }
+    }
+
+    private static KeyMapping key(KeyMapping.Category category, String name, int code) {
+        return KeyBindingHelper.registerKeyBinding(
+                new KeyMapping("key.rovia." + name, InputConstants.Type.KEYSYM, code, category));
+    }
+
+    /** A small picture of your mech, each part coloured by its health. */
+    private static void drawHud(GuiGraphics graphics) {
+        Minecraft client = Minecraft.getInstance();
+        if (!piloting()) {
+            return;
+        }
+        MechPayload mech = MECHS.get(client.player.getId());
+        int x = 8;
+        int y = graphics.guiHeight() - 92;
+        Ui.card(graphics, x, y, 118, 84, 0xD012131A);
+        graphics.drawString(client.font, "FRAME STATUS", x + 7, y + 6, Ui.ACCENT_SOFT);
+        piece(graphics, mech, HEAD, x + 22, y + 19, 10, 10);
+        piece(graphics, mech, CORE, x + 19, y + 31, 16, 22);
+        // The mech is seen from behind, so its left arm is on the left.
+        piece(graphics, mech, LEFT_ARM, x + 9, y + 31, 8, 24);
+        piece(graphics, mech, RIGHT_ARM, x + 37, y + 31, 8, 24);
+        piece(graphics, mech, LEGS, x + 19, y + 55, 7, 23);
+        piece(graphics, mech, LEGS, x + 28, y + 55, 7, 23);
+        graphics.drawString(client.font, "Scrap", x + 54, y + 22, Ui.MUTED);
+        graphics.drawString(client.font, String.valueOf(hangar.scrap()), x + 54, y + 33, Ui.GOLD);
+        graphics.drawString(client.font, "H hangar", x + 54, y + 50, Ui.MUTED);
+        graphics.drawString(client.font, "G rip arm", x + 54, y + 61, Ui.MUTED);
+    }
+
+    private static void piece(GuiGraphics graphics, MechPayload mech, int part, int x, int y, int w, int h) {
+        int[] colours = {0xFF5DDC8A, 0xFFF2C94C, 0xFFEB5757, 0xFF33353F};
+        graphics.fill(x, y, x + w, y + h, colours[mech.damage() >> (part * 2) & 3]);
+    }
+
+    private MechClient() {}
+}

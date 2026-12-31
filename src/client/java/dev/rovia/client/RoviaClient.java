@@ -46,6 +46,7 @@ public final class RoviaClient implements ClientModInitializer {
                 client.execute(() -> handler.sendCommand(command));
             }
         });
+        MechClient.register(category);
         ClientPlayNetworking.registerGlobalReceiver(StatePayload.TYPE, (payload, context) -> state = payload);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = StatePayload.NONE;
@@ -56,7 +57,7 @@ public final class RoviaClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(Animations::tick);
         HudElementRegistry.addLast(Rovia.id("cutscene"), (graphics, delta) -> Animations.drawCutscene(graphics));
         HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, vanilla -> (graphics, delta) -> {
-            if (Animations.cutscene() != null) {
+            if (Animations.cutscene() != null || MechClient.piloting()) {
                 return;
             }
             if (state.fighter() < 0) {

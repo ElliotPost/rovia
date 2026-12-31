@@ -2,5 +2,8 @@
   "key.category.rovia.battlegrounds": "Rovia Battlegrounds",
   "key.rovia.ultimate": "Ultimate",
   "key.rovia.dash": "Dash",
-  "key.rovia.block": "Block (hold)"
+  "key.rovia.block": "Block (hold)",
+  "key.rovia.rip": "Mech: rip off an arm",
+  "key.rovia.boost": "Mech: boost",
+  "key.rovia.hangar": "Mech: open hangar"
 }

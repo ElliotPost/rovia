@@ -428,6 +428,16 @@ public final class EggHeist {
             ready = false;
             chime(player);
         }
+        if (now % 10 == 0 && shielded(plot)) {
+            // A ring of light shows where the shield stands.
+            BlockPos c = HeistMap.plot(plot);
+            for (int i = -7; i <= 7; i += 2) {
+                for (int[] side : new int[][] {{i, -7}, {i, 7}, {-7, i}, {7, i}}) {
+                    ((ServerLevel) player.level()).sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                            c.getX() + 0.5 + side[0], c.getY() + 1.4, c.getZ() + 0.5 + side[1], 1, 0, 0.4, 0, 0);
+                }
+            }
+        }
         if (now % 20 != 0) {
             return;
         }
@@ -451,6 +461,8 @@ public final class EggHeist {
     }
 
     private static void chime(ServerPlayer player) {
+        ((ServerLevel) player.level()).sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                player.getX(), player.getY() + 1.2, player.getZ(), 20, 0.6, 0.6, 0.6, 0);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.4f);
     }
