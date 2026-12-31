@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "rovia",
+  "version": "${version}",
+  "name": "Project: Rovia",
+  "description": "Roblox-style games in Minecraft. V1: Rovia Battlegrounds.",
+  "authors": ["femzen"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.rovia.Rovia"],
+    "client": ["dev.rovia.client.RoviaClient"]
+  },
+  "mixins": [{ "config": "rovia.client.mixins.json", "environment": "client" }],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
