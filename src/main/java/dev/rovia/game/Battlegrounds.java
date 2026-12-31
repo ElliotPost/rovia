@@ -1,9 +1,12 @@
 package dev.rovia.game;
 
 import dev.rovia.net.ActionPayload;
+import dev.rovia.net.StatePayload;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -14,14 +17,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Server side rules of Rovia Battlegrounds. */
 public final class Battlegrounds {
     private static final Map<UUID, FighterState> FIGHTERS = new HashMap<>();
-    private static final int ARENA_RADIUS = 24;
     private static ServerLevel arenaLevel;
     private static BlockPos arenaCenter;
     private static long now;
@@ -32,6 +37,7 @@ public final class Battlegrounds {
 
     public static void clear() {
         FIGHTERS.clear();
+        TrashCans.clear();
         arenaLevel = null;
         arenaCenter = null;
     }
@@ -39,12 +45,15 @@ public final class Battlegrounds {
     public static void join(ServerPlayer player, Fighter fighter) {
         FIGHTERS.put(player.getUUID(), new FighterState(fighter));
         sendToArena(player);
+        sync(player);
         player.sendSystemMessage(Component.literal("You are now " + fighter.title
-                + ". Punch to combo, Z X C V for moves, G ultimate, R dash, hold Left Alt to block."));
+                + ". Left click to combo, switch slots 1-4 to use moves, G ultimate, R dash, hold Left Alt to block."));
     }
 
     public static void leave(ServerPlayer player) {
         FIGHTERS.remove(player.getUUID());
+        TrashCans.drop(player);
+        sync(player);
     }
 
     public static void sendToArena(ServerPlayer player) {
@@ -53,27 +62,11 @@ public final class Battlegrounds {
         }
     }
 
-    /** Builds a floating stone arena with a low wall, only into air. */
     public static void buildArena(ServerLevel level, BlockPos center) {
-        for (int x = -ARENA_RADIUS; x <= ARENA_RADIUS; x++) {
-            for (int z = -ARENA_RADIUS; z <= ARENA_RADIUS; z++) {
-                BlockPos floor = center.offset(x, 0, z);
-                boolean edge = Math.abs(x) == ARENA_RADIUS || Math.abs(z) == ARENA_RADIUS;
-                boolean line = x % 8 == 0 || z % 8 == 0;
-                placeInAir(level, floor, line ? Blocks.POLISHED_DEEPSLATE : Blocks.SMOOTH_STONE);
-                if (edge) {
-                    placeInAir(level, floor.above(), Blocks.DEEPSLATE_BRICK_WALL);
-                }
-            }
-        }
+        TrashCans.clear();
+        Arena.build(level, center);
         arenaLevel = level;
         arenaCenter = center;
-    }
-
-    private static void placeInAir(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.Block block) {
-        if (level.isEmptyBlock(pos)) {
-            level.setBlockAndUpdate(pos, block.defaultBlockState());
-        }
     }
 
     public static void punch(ServerPlayer player, LivingEntity target) {
@@ -94,7 +87,11 @@ public final class Battlegrounds {
         if (state == null || !player.isAlive()) {
             return;
         }
-        if (action == ActionPayload.BLOCK_ON || action == ActionPayload.BLOCK_OFF) {
+        if (action == ActionPayload.THROW) {
+            TrashCans.hurl(player);
+        } else if (TrashCans.isCarrying(player)) {
+            return;
+        } else if (action == ActionPayload.BLOCK_ON || action == ActionPayload.BLOCK_OFF) {
             state.blocking = action == ActionPayload.BLOCK_ON;
         } else if (action == ActionPayload.DASH) {
             if (state.useDash(now)) {
@@ -104,6 +101,7 @@ public final class Battlegrounds {
             Move move = action == ActionPayload.ULTIMATE ? state.useUltimate() : state.useMove(action, now);
             if (move != null) {
                 perform(player, state, move, action == ActionPayload.ULTIMATE);
+                sync(player);
             }
         }
     }
@@ -111,27 +109,75 @@ public final class Battlegrounds {
     private static void perform(ServerPlayer player, FighterState state, Move move, boolean ultimate) {
         ServerLevel level = (ServerLevel) player.level();
         Vec3 look = look(player);
-        ParticleOptions particle = state.fighter == Fighter.ARC ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.CLOUD;
+        ParticleOptions particle = particle(state.fighter);
 
-        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
-                player.getBoundingBox().inflate(move.range()), e -> e != player && e.isAlive())) {
-            Vec3 offset = target.position().subtract(player.position());
-            boolean inRange = offset.length() <= move.range();
-            boolean inFront = offset.multiply(1, 0, 1).normalize().dot(look) > 0.6;
-            if (inRange && (move.shape() == Move.Shape.BURST || inFront)) {
+        if (move.shape() == Move.Shape.STRIKE) {
+            Vec3 point = player.pick(move.range(), 1f, false).getLocation();
+            bolt(level, point);
+            for (LivingEntity target : targets(level, player, new AABB(point, point).inflate(3))) {
                 hit(player, state, target, move.damage(), move.knockback(), move.lift());
+            }
+        } else {
+            Vec3 eye = player.getEyePosition();
+            // The beam stops at the first wall.
+            Vec3 end = player.pick(move.range(), 1f, false).getLocation();
+            for (LivingEntity target : targets(level, player, player.getBoundingBox().inflate(move.range()))) {
+                Vec3 offset = target.position().subtract(player.position());
+                if (move.shape() == Move.Shape.BEAM) {
+                    if (target.getBoundingBox().inflate(1).clip(eye, end).isEmpty()) {
+                        continue;
+                    }
+                } else if (offset.length() > move.range()
+                        || move.shape() == Move.Shape.CONE && offset.multiply(1, 0, 1).normalize().dot(look) <= 0.6) {
+                    continue;
+                }
+                if (move.shape() == Move.Shape.STORM) {
+                    bolt(level, target.position());
+                }
+                hit(player, state, target, move.damage(), move.knockback(), move.lift());
+            }
+            if (move.shape() == Move.Shape.BEAM) {
+                for (double d = 1; d < eye.distanceTo(end); d += 0.7) {
+                    Vec3 p = eye.add(end.subtract(eye).normalize().scale(d));
+                    level.sendParticles(particle, p.x, p.y - 0.3, p.z, ultimate ? 12 : 3, 0.15, 0.15, 0.15, 0.02);
+                }
+            } else {
+                Vec3 at = move.shape() == Move.Shape.CONE ? player.position().add(look.scale(2)) : player.position();
+                double spread = move.shape() == Move.Shape.CONE ? 0.8 : move.range() / 2;
+                level.sendParticles(particle, at.x, at.y + 1, at.z, ultimate ? 300 : 40, spread, 0.6, spread, 0.1);
             }
         }
 
         if (move.dash() > 0) {
             launch(player, look.scale(move.dash()).add(0, 0.2, 0));
         }
-        Vec3 at = move.shape() == Move.Shape.BURST ? player.position() : player.position().add(look.scale(2));
-        double spread = move.shape() == Move.Shape.BURST ? move.range() / 2 : 0.8;
-        level.sendParticles(particle, at.x, at.y + 1, at.z, ultimate ? 300 : 40, spread, 0.6, spread, 0.1);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 ultimate ? SoundEvents.LIGHTNING_BOLT_THUNDER : SoundEvents.PLAYER_ATTACK_SWEEP,
                 SoundSource.PLAYERS, 1f, ultimate ? 0.8f : 1f);
+    }
+
+    private static ParticleOptions particle(Fighter fighter) {
+        return switch (fighter) {
+            case ARC, TEMPEST -> ParticleTypes.ELECTRIC_SPARK;
+            case SERVO -> ParticleTypes.FLAME;
+            case VEX -> ParticleTypes.WITCH;
+            case KESTREL -> ParticleTypes.SWEEP_ATTACK;
+            case BREAKER -> ParticleTypes.CLOUD;
+        };
+    }
+
+    private static List<LivingEntity> targets(ServerLevel level, ServerPlayer player, AABB box) {
+        return level.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive());
+    }
+
+    /** Lightning for show only: the move deals the damage, and nothing catches fire. */
+    private static void bolt(ServerLevel level, Vec3 at) {
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+        if (bolt != null) {
+            bolt.setPos(at);
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
     }
 
     private static void hit(ServerPlayer attacker, FighterState state, LivingEntity target,
@@ -157,6 +203,29 @@ public final class Battlegrounds {
         }
     }
 
+    /** Damage from a thrown can, credited to whoever threw it. */
+    static void canHit(ServerPlayer thrower, LivingEntity target, Vec3 velocity) {
+        FighterState state = FIGHTERS.get(thrower.getUUID());
+        if (state != null) {
+            hit(thrower, state, target, 6f, 0, 0);
+            launch(target, velocity.multiply(0.8, 0, 0.8).add(0, 0.4, 0));
+        }
+    }
+
+    private static void sync(ServerPlayer player) {
+        FighterState state = FIGHTERS.get(player.getUUID());
+        if (!ServerPlayNetworking.canSend(player, StatePayload.TYPE)) {
+            return;
+        }
+        if (state == null) {
+            ServerPlayNetworking.send(player, StatePayload.NONE);
+            return;
+        }
+        ServerPlayNetworking.send(player, new StatePayload(state.fighter.ordinal(),
+                state.ticksLeft(0, now), state.ticksLeft(1, now), state.ticksLeft(2, now),
+                state.ticksLeft(3, now), state.meter(), TrashCans.isCarrying(player)));
+    }
+
     private static void launch(LivingEntity entity, Vec3 velocity) {
         entity.setDeltaMovement(velocity);
         entity.hurtMarked = true;
@@ -168,25 +237,13 @@ public final class Battlegrounds {
 
     public static void tick(MinecraftServer server) {
         now++;
-        if (now % 5 != 0) {
-            return;
-        }
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            FighterState state = FIGHTERS.get(player.getUUID());
-            if (state == null) {
-                continue;
+        TrashCans.tick(server);
+        if (now % 2 == 0) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (isFighter(player)) {
+                    sync(player);
+                }
             }
-            StringBuilder bar = new StringBuilder(state.fighter.title);
-            String keys = "ZXCV";
-            for (int i = 0; i < keys.length(); i++) {
-                long left = state.secondsLeft(i, now);
-                bar.append("  ").append(keys.charAt(i)).append(':').append(left == 0 ? "ready" : left + "s");
-            }
-            bar.append("  ULT ").append(state.meter()).append('%');
-            if (state.blocking) {
-                bar.append("  BLOCKING");
-            }
-            player.sendSystemMessage(Component.literal(bar.toString()), true);
         }
     }
 

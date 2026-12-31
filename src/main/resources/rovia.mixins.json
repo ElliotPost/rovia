@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.rovia.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["BlockDisplayInvoker", "DisplayInvoker", "InteractionInvoker"],
+  "injectors": { "defaultRequire": 1 }
+}

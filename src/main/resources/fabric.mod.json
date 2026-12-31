@@ -10,7 +10,7 @@
     "main": ["dev.rovia.Rovia"],
     "client": ["dev.rovia.client.RoviaClient"]
   },
-  "mixins": [{ "config": "rovia.client.mixins.json", "environment": "client" }],
+  "mixins": ["rovia.mixins.json", { "config": "rovia.client.mixins.json", "environment": "client" }],
   "depends": {
     "fabricloader": ">=0.18.0",
     "minecraft": "1.21.11",

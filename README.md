@@ -8,14 +8,15 @@ Needs Fabric Loader and Fabric API. Put the jar in `mods/`. In multiplayer, the
 server and every player need it, and PvP must be on.
 
 ## Play
-- `/rovia arena` builds a floating arena 40 blocks above you (needs operator / cheats).
-- `/rovia join breaker` or `/rovia join arc` picks a fighter. Run it again to teleport to the arena.
+- `/rovia arena` builds a floating arena with mountains, trees and trash cans 40 blocks above you (needs operator / cheats).
+- `/rovia join <fighter>` picks breaker, arc, tempest, servo, vex or kestrel. Run it again to teleport to the arena.
 - `/rovia leave` stops fighting.
 
 | Control | Action |
 |---|---|
 | Left click | Four-hit combo |
-| Z X C V | Moves |
+| Switch to slot 1-4 (keys or scroll) | Use that move |
+| Click a trash can, then left click | Pick it up, then throw it |
 | G | Ultimate (charges as you deal and take damage) |
 | R | Dash |
 | Left Alt (hold) | Block attacks from the front |

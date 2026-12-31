@@ -3,46 +3,104 @@ package dev.rovia.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.rovia.Rovia;
 import dev.rovia.net.ActionPayload;
+import dev.rovia.net.StatePayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 
 public final class RoviaClient implements ClientModInitializer {
+    private static final int SLOTS = 4;
+
+    private StatePayload state = StatePayload.NONE;
+    private int slot = -1;
     private boolean wasBlocking;
 
     @Override
     public void onInitializeClient() {
         KeyMapping.Category category = KeyMapping.Category.register(Rovia.id("battlegrounds"));
-        // Indexes match the action numbers in ActionPayload.
-        KeyMapping[] keys = {
-            key(category, "move1", GLFW.GLFW_KEY_Z),
-            key(category, "move2", GLFW.GLFW_KEY_X),
-            key(category, "move3", GLFW.GLFW_KEY_C),
-            key(category, "move4", GLFW.GLFW_KEY_V),
-            key(category, "ultimate", GLFW.GLFW_KEY_G),
-            key(category, "dash", GLFW.GLFW_KEY_R),
-        };
+        KeyMapping ultimate = key(category, "ultimate", GLFW.GLFW_KEY_G);
+        KeyMapping dash = key(category, "dash", GLFW.GLFW_KEY_R);
         KeyMapping block = key(category, "block", GLFW.GLFW_KEY_LEFT_ALT);
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || !ClientPlayNetworking.canSend(ActionPayload.TYPE)) {
+        ClientPlayNetworking.registerGlobalReceiver(StatePayload.TYPE, (payload, context) -> state = payload);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> state = StatePayload.NONE);
+        HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, vanilla -> (graphics, delta) -> {
+            if (state.fighter() < 0) {
+                vanilla.render(graphics, delta);
+            } else {
+                FighterHotbar.render(graphics, state, Math.max(0, slot));
+            }
+        });
+
+        // Start of tick: ahead of vanilla's own key handling, so these clicks can be taken over.
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (client.player == null || state.fighter() < 0) {
+                slot = -1;
                 wasBlocking = false;
                 return;
             }
-            for (int action = 0; action < keys.length; action++) {
-                while (keys[action].consumeClick()) {
-                    ClientPlayNetworking.send(new ActionPayload(action));
+            useSlots(client);
+            if (state.carrying()) {
+                boolean thrown = false;
+                while (client.options.keyAttack.consumeClick()) {
+                    thrown = true;
                 }
+                if (thrown && client.screen == null) {
+                    send(ActionPayload.THROW);
+                }
+            }
+            while (ultimate.consumeClick()) {
+                send(ActionPayload.ULTIMATE);
+            }
+            while (dash.consumeClick()) {
+                send(ActionPayload.DASH);
             }
             if (block.isDown() != wasBlocking) {
                 wasBlocking = block.isDown();
-                ClientPlayNetworking.send(new ActionPayload(
-                        wasBlocking ? ActionPayload.BLOCK_ON : ActionPayload.BLOCK_OFF));
+                send(wasBlocking ? ActionPayload.BLOCK_ON : ActionPayload.BLOCK_OFF);
             }
         });
+    }
+
+    /** Only four slots exist while fighting, and switching to one uses its move. */
+    private void useSlots(Minecraft client) {
+        Inventory inventory = client.player.getInventory();
+        if (slot < 0) {
+            // Just joined: settle on the first slot without using a move.
+            slot = 0;
+            inventory.setSelectedSlot(0);
+        }
+        int pressed = -1;
+        for (int i = 0; i < client.options.keyHotbarSlots.length; i++) {
+            while (client.options.keyHotbarSlots[i].consumeClick()) {
+                if (i < SLOTS) {
+                    pressed = i;
+                }
+            }
+        }
+        int selected = inventory.getSelectedSlot();
+        if (pressed < 0 && selected != slot) {
+            // Scrolled: wrap around inside the four slots.
+            int step = Math.floorMod(selected - slot, 9) <= 4 ? 1 : -1;
+            pressed = Math.floorMod(slot + step, SLOTS);
+        }
+        if (pressed >= 0) {
+            slot = pressed;
+            send(pressed);
+        }
+        inventory.setSelectedSlot(slot);
+    }
+
+    private static void send(int action) {
+        ClientPlayNetworking.send(new ActionPayload(action));
     }
 
     private static KeyMapping key(KeyMapping.Category category, String name, int code) {

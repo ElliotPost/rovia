@@ -67,7 +67,7 @@ public final class FighterState {
         return meter;
     }
 
-    public long secondsLeft(int slot, long now) {
-        return Math.max(0, (moveReadyAt[slot] - now + 19) / 20);
+    public int ticksLeft(int slot, long now) {
+        return (int) Math.max(0, moveReadyAt[slot] - now);
     }
 }

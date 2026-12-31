@@ -13,6 +13,7 @@ public record ActionPayload(int action) implements CustomPacketPayload {
     public static final int DASH = 5;
     public static final int BLOCK_ON = 6;
     public static final int BLOCK_OFF = 7;
+    public static final int THROW = 8;
 
     public static final Type<ActionPayload> TYPE = new Type<>(Rovia.id("action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ActionPayload> CODEC =

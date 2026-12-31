@@ -7,6 +7,12 @@ public record Move(String name, Shape shape, int cooldownTicks, float damage, do
         /** Hits targets in front of the fighter. */
         CONE,
         /** Hits everything around the fighter. */
-        BURST
+        BURST,
+        /** Hits everything along a straight line of sight. */
+        BEAM,
+        /** Calls lightning down where the fighter is looking. */
+        STRIKE,
+        /** Calls lightning down on every target in range. */
+        STORM
     }
 }
