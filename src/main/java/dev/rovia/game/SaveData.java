@@ -1,0 +1,101 @@
+package dev.rovia.game;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Everything Rovia remembers about a world, kept in rovia.json inside the world folder. */
+public final class SaveData {
+    public static final class PlayerData {
+        /** "arena", "sag" or null. */
+        public String game;
+        public String fighter = Fighter.BREAKER.name();
+        /** Where /rovia leave goes back to: x, y, z, yaw, pitch. */
+        public double[] back;
+        public String backDimension;
+        public int plot = -1;
+        public long coins = 100;
+        /** Egg type plus one on each nest pad; 0 is empty. */
+        public int[] eggs = new int[6];
+    }
+
+    private static final class Data {
+        boolean arenaBuilt;
+        boolean heistBuilt;
+        Map<String, PlayerData> players = new HashMap<>();
+    }
+
+    private static final Logger LOG = LoggerFactory.getLogger("rovia");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static Data data = new Data();
+    private static Path file;
+
+    public static void load(MinecraftServer server) {
+        file = server.getWorldPath(LevelResource.ROOT).resolve("rovia.json");
+        data = new Data();
+        if (!Files.exists(file)) {
+            return;
+        }
+        try {
+            Data read = GSON.fromJson(Files.readString(file), Data.class);
+            if (read != null) {
+                data = read;
+            }
+        } catch (IOException | RuntimeException e) {
+            // Keep the unreadable file for the player instead of saving over it.
+            LOG.error("Could not read {}, keeping it as rovia.json.broken", file, e);
+            try {
+                Files.move(file, file.resolveSibling("rovia.json.broken"), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException moveFailed) {
+                file = null;
+            }
+        }
+    }
+
+    public static void save() {
+        if (file == null) {
+            return;
+        }
+        try {
+            Path temp = file.resolveSibling("rovia.json.tmp");
+            Files.writeString(temp, GSON.toJson(data));
+            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            LOG.error("Could not save {}", file, e);
+        }
+    }
+
+    public static PlayerData of(UUID player) {
+        return data.players.computeIfAbsent(player.toString(), id -> new PlayerData());
+    }
+
+    public static boolean arenaBuilt() {
+        return data.arenaBuilt;
+    }
+
+    public static void setArenaBuilt() {
+        data.arenaBuilt = true;
+        save();
+    }
+
+    public static boolean heistBuilt() {
+        return data.heistBuilt;
+    }
+
+    public static void setHeistBuilt() {
+        data.heistBuilt = true;
+        save();
+    }
+
+    private SaveData() {}
+}

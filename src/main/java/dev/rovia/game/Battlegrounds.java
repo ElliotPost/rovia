@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -27,51 +26,30 @@ import net.minecraft.world.phys.Vec3;
 /** Server side rules of Rovia Battlegrounds. */
 public final class Battlegrounds {
     private static final Map<UUID, FighterState> FIGHTERS = new HashMap<>();
-    private static ServerLevel arenaLevel;
-    private static BlockPos arenaCenter;
     private static long now;
 
     public static boolean isFighter(Entity entity) {
         return FIGHTERS.containsKey(entity.getUUID());
     }
 
-    public static void clear() {
+    static void clear() {
         FIGHTERS.clear();
-        TrashCans.clear();
-        Panel.clear();
-        arenaLevel = null;
-        arenaCenter = null;
     }
 
-    public static void join(ServerPlayer player, Fighter fighter) {
-        if (fighter == Fighter.PANEL && !Panel.mayUse(player)) {
-            player.sendSystemMessage(Component.literal("Panel is for operators only."));
-            return;
-        }
+    /** Starts fighting; Games has already put the player in the arena. */
+    static void join(ServerPlayer player, Fighter fighter) {
         FIGHTERS.put(player.getUUID(), new FighterState(fighter));
-        sendToArena(player);
         sync(player);
         player.sendSystemMessage(Component.literal("You are now " + fighter.title
-                + ". Left click to combo, switch slots 1-4 to use moves, G ultimate, R dash, hold Left Alt to block."));
+                + ". Left click to combo, switch slots 1-4 to use moves, G ultimate, R dash, hold Left Alt to block."
+                + " /rovia arena <name> changes fighter."));
     }
 
-    public static void leave(ServerPlayer player) {
-        FIGHTERS.remove(player.getUUID());
-        TrashCans.drop(player);
-        sync(player);
-    }
-
-    public static void sendToArena(ServerPlayer player) {
-        if (arenaCenter != null && player.level() == arenaLevel) {
-            player.teleportTo(arenaCenter.getX() + 0.5, arenaCenter.getY() + 1, arenaCenter.getZ() + 0.5);
+    static void leave(ServerPlayer player) {
+        if (FIGHTERS.remove(player.getUUID()) != null) {
+            TrashCans.drop(player);
+            sync(player);
         }
-    }
-
-    public static void buildArena(ServerLevel level, BlockPos center) {
-        TrashCans.clear();
-        Arena.build(level, center);
-        arenaLevel = level;
-        arenaCenter = center;
     }
 
     public static void punch(ServerPlayer player, LivingEntity target) {
@@ -94,7 +72,7 @@ public final class Battlegrounds {
         }
         // Checked on every use, so losing operator takes the moves away.
         if (state.fighter == Fighter.PANEL && !Panel.mayUse(player)) {
-            leave(player);
+            Games.leave(player);
             return;
         }
         if (Panel.isBusy(player) && action != ActionPayload.BLOCK_OFF) {
@@ -253,9 +231,14 @@ public final class Battlegrounds {
         return player.getLookAngle().multiply(1, 0, 1).normalize();
     }
 
-    public static void tick(MinecraftServer server) {
+    static void tick(MinecraftServer server) {
         now++;
         Panel.tick();
+        // Cans aren't saved with the world: set them out again once someone is in the arena.
+        if (!FIGHTERS.isEmpty() && TrashCans.isEmpty()
+                && server.overworld().isPositionEntityTicking(Games.ARENA_CENTER)) {
+            TrashCans.spawnSet(server.overworld(), Games.ARENA_CENTER);
+        }
         TrashCans.tick(server);
         if (now % 2 == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {

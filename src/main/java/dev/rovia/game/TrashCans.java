@@ -1,9 +1,5 @@
 package dev.rovia.game;
 
-import com.mojang.math.Transformation;
-import dev.rovia.mixin.BlockDisplayInvoker;
-import dev.rovia.mixin.DisplayInvoker;
-import dev.rovia.mixin.InteractionInvoker;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -17,16 +13,11 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 /**
  * Little trash cans fighters can pick up and throw. Each is two block displays (bin and lid)
@@ -49,30 +40,27 @@ public final class TrashCans {
 
     private static final List<Can> CANS = new ArrayList<>();
 
-    public static void spawn(ServerLevel level, double x, double y, double z) {
-        Can can = new Can();
-        can.level = level;
-        can.pos = new Vec3(x, y, z);
-        can.parts.add(part(level, can.pos, Blocks.CAULDRON.defaultBlockState(), 0f, (float) SIZE));
-        can.parts.add(part(level, can.pos, Blocks.IRON_TRAPDOOR.defaultBlockState(), (float) SIZE, (float) SIZE));
-        can.box = EntityType.INTERACTION.create(level, EntitySpawnReason.TRIGGERED);
-        ((InteractionInvoker) can.box).rovia$setWidth(0.9f);
-        ((InteractionInvoker) can.box).rovia$setHeight(1f);
-        can.box.setPos(can.pos);
-        level.addFreshEntity(can.box);
-        CANS.add(can);
+    static boolean isEmpty() {
+        return CANS.isEmpty();
     }
 
-    private static Display.BlockDisplay part(ServerLevel level, Vec3 pos, BlockState state, float up, float scale) {
-        Display.BlockDisplay display = EntityType.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
-        ((BlockDisplayInvoker) display).rovia$setBlockState(state);
-        ((DisplayInvoker) display).rovia$setTransformation(new Transformation(
-                new Vector3f(-scale / 2, up, -scale / 2), new Quaternionf(),
-                new Vector3f(scale, scale, scale), new Quaternionf()));
-        ((DisplayInvoker) display).rovia$setMoveSmoothing(2);
-        display.setPos(pos);
-        level.addFreshEntity(display);
-        return display;
+    /** Six cans in a ring around the middle of the arena. */
+    static void spawnSet(ServerLevel level, BlockPos center) {
+        for (int i = 0; i < 6; i++) {
+            double angle = Math.PI * 2 * i / 6 + 0.5;
+            spawn(level, new Vec3(center.getX() + 0.5 + Math.cos(angle) * 11, center.getY() + 1,
+                    center.getZ() + 0.5 + Math.sin(angle) * 11));
+        }
+    }
+
+    private static void spawn(ServerLevel level, Vec3 pos) {
+        Can can = new Can();
+        can.level = level;
+        can.pos = pos;
+        can.parts.add(Props.block(level, pos, Blocks.CAULDRON, 0f, (float) SIZE, (float) SIZE, (float) SIZE));
+        can.parts.add(Props.block(level, pos, Blocks.IRON_TRAPDOOR, (float) SIZE, (float) SIZE, (float) SIZE, (float) SIZE));
+        can.box = Props.clickBox(level, pos, 0.9f, 1f);
+        CANS.add(can);
     }
 
     public static boolean isCarrying(ServerPlayer player) {

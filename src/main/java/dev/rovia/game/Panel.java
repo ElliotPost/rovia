@@ -1,9 +1,6 @@
 package dev.rovia.game;
 
-import com.mojang.math.Transformation;
 import dev.rovia.core.Animation;
-import dev.rovia.mixin.BlockDisplayInvoker;
-import dev.rovia.mixin.DisplayInvoker;
 import dev.rovia.net.AnimationPayload;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,12 +19,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 /** The admin moveset. Its moves play an animation and land their effect partway through. */
 public final class Panel {
@@ -82,8 +77,8 @@ public final class Panel {
     private static void banHammer(ServerLevel level, ServerPlayer player, FighterState state, Move move) {
         Vec3 look = player.getLookAngle().multiply(1, 0, 1).normalize();
         Vec3 point = player.position().add(look.scale(5));
-        Display.BlockDisplay head = prop(level, point.add(0, 9, 0), Blocks.REDSTONE_BLOCK.defaultBlockState(), 4, 2.5f, 4);
-        Display.BlockDisplay handle = prop(level, point.add(0, 11.5, 0), Blocks.STRIPPED_OAK_LOG.defaultBlockState(), 0.8f, 6, 0.8f);
+        Display.BlockDisplay head = prop(level, point.add(0, 9, 0), Blocks.REDSTONE_BLOCK, 4, 2.5f, 4);
+        Display.BlockDisplay handle = prop(level, point.add(0, 11.5, 0), Blocks.STRIPPED_OAK_LOG, 0.8f, 6, 0.8f);
         later(18, () -> {
             head.setPos(point);
             handle.setPos(point.add(0, 2.5, 0));
@@ -195,14 +190,8 @@ public final class Panel {
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, 1.5f, pitch);
     }
 
-    private static Display.BlockDisplay prop(ServerLevel level, Vec3 pos, BlockState block, float w, float h, float d) {
-        Display.BlockDisplay display = EntityType.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
-        ((BlockDisplayInvoker) display).rovia$setBlockState(block);
-        ((DisplayInvoker) display).rovia$setTransformation(new Transformation(
-                new Vector3f(-w / 2, 0, -d / 2), new Quaternionf(), new Vector3f(w, h, d), new Quaternionf()));
-        ((DisplayInvoker) display).rovia$setMoveSmoothing(4);
-        display.setPos(pos);
-        level.addFreshEntity(display);
+    private static Display.BlockDisplay prop(ServerLevel level, Vec3 pos, Block block, float w, float h, float d) {
+        Display.BlockDisplay display = Props.block(level, pos, block, 0f, w, h, d);
         PROPS.add(display);
         return display;
     }

@@ -9,6 +9,12 @@ import dev.rovia.net.ActionPayload;
 import dev.rovia.net.AnimationPayload;
 import dev.rovia.net.StatePayload;
 import java.util.Locale;
+import net.minecraft.world.InteractionHand;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import dev.rovia.game.SaveData;
+import dev.rovia.game.Games;
+import dev.rovia.game.EggHeist;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -39,72 +45,73 @@ public final class Rovia implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(StatePayload.TYPE, StatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(AnimationPayload.TYPE, AnimationPayload.CODEC);
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !Panel.isInCutscene(entity));
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity));
         ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
                 (payload, context) -> Battlegrounds.act(context.player(), payload.action()));
 
-        // Fighters' punches are replaced by the combo; the client passes so the server hears them.
+        // Punches and clicks belong to whichever game the player is in; anything else is vanilla.
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
-            if (player instanceof ServerPlayer attacker && Battlegrounds.isFighter(attacker)
-                    && entity instanceof LivingEntity target) {
-                Battlegrounds.punch(attacker, target);
-                return InteractionResult.SUCCESS;
-            }
-            if (player instanceof ServerPlayer grabber && TrashCans.grab(grabber, entity)) {
-                return InteractionResult.SUCCESS;
+            if (player instanceof ServerPlayer attacker) {
+                if (Battlegrounds.isFighter(attacker) && entity instanceof LivingEntity target) {
+                    Battlegrounds.punch(attacker, target);
+                    return InteractionResult.SUCCESS;
+                }
+                if (TrashCans.grab(attacker, entity) || EggHeist.click(attacker, entity, attacker.isShiftKeyDown())
+                        || EggHeist.punch(attacker, entity)) {
+                    return InteractionResult.SUCCESS;
+                }
             }
             return InteractionResult.PASS;
         });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) ->
-                player instanceof ServerPlayer grabber && TrashCans.grab(grabber, entity)
+                player instanceof ServerPlayer clicker && hand == InteractionHand.MAIN_HAND
+                        && (TrashCans.grab(clicker, entity)
+                                || EggHeist.click(clicker, entity, clicker.isShiftKeyDown()))
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
 
-        // Fighters can't dig up the arena or build with whatever they carry.
+        // Players in a game can't dig up the map or build with whatever they carry.
         AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
-                Battlegrounds.isFighter(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+                Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) ->
-                Battlegrounds.isFighter(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+                Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
         UseItemCallback.EVENT.register((player, level, hand) ->
-                Battlegrounds.isFighter(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+                Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
 
-        ServerTickEvents.END_SERVER_TICK.register(Battlegrounds::tick);
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            if (Battlegrounds.isFighter(newPlayer)) {
-                Battlegrounds.sendToArena(newPlayer);
-            }
-        });
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            TrashCans.clear();
-            Panel.clear();
-        });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> Battlegrounds.clear());
+        ServerTickEvents.END_SERVER_TICK.register(Games::tick);
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> Games.onEntityLoad(entity));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> Games.respawn(newPlayer));
+        ServerLifecycleEvents.SERVER_STARTED.register(SaveData::load);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                server.execute(() -> Games.resume(handler.player)));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                server.execute(() -> Games.stop(handler.player)));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> Games.shutdown());
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> {
-            LiteralArgumentBuilder<CommandSourceStack> join = Commands.literal("join");
+            LiteralArgumentBuilder<CommandSourceStack> arena = Commands.literal("arena").executes(context -> {
+                Games.joinArena(context.getSource().getPlayerOrException(), null);
+                return 1;
+            });
             for (Fighter fighter : Fighter.values()) {
-                join.then(Commands.literal(fighter.name().toLowerCase(Locale.ROOT))
+                arena.then(Commands.literal(fighter.name().toLowerCase(Locale.ROOT))
                         .requires(source -> fighter != Fighter.PANEL || source.getPlayer() == null
                                 || Panel.mayUse(source.getPlayer()))
                         .executes(context -> {
-                    Battlegrounds.join(context.getSource().getPlayerOrException(), fighter);
-                    return 1;
-                }));
+                            Games.joinArena(context.getSource().getPlayerOrException(), fighter);
+                            return 1;
+                        }));
             }
             dispatcher.register(Commands.literal("rovia")
-                    .then(join)
-                    .then(Commands.literal("leave").executes(context -> {
-                        Battlegrounds.leave(context.getSource().getPlayerOrException());
+                    .then(arena)
+                    .then(Commands.literal(Games.HEIST).executes(context -> {
+                        Games.joinHeist(context.getSource().getPlayerOrException());
                         return 1;
                     }))
-                    .then(Commands.literal("arena")
-                            .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                            .executes(context -> {
-                                ServerPlayer player = context.getSource().getPlayerOrException();
-                                Battlegrounds.buildArena(context.getSource().getLevel(),
-                                        player.blockPosition().atY(Math.min(player.getBlockY() + 40,
-                                                context.getSource().getLevel().getMaxY() - 40)));
-                                return 1;
-                            })));
+                    .then(Commands.literal("leave").executes(context -> {
+                        Games.leave(context.getSource().getPlayerOrException());
+                        return 1;
+                    })));
         });
     }
 }

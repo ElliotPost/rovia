@@ -66,6 +66,11 @@ public final class LoadingArt {
         drawSpinner(canvas, width / 2, top + (CUBE_HEIGHT + 18) * scale, scale, millis, a);
     }
 
+    /** The cube on its own, 36 pixels square at scale 1. */
+    public static void drawCube(Canvas canvas, int left, int top, int scale) {
+        drawCube(canvas, left, top, scale, 255);
+    }
+
     private static void drawCube(Canvas canvas, int left, int top, int scale, int a) {
         // Painter's order: larger x + y + z is closer to the viewer.
         for (int depth = 0; depth <= 3 * (N - 1); depth++) {

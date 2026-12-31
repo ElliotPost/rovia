@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** A floating grass arena with mountains, trees and trash cans. Only fills air. */
+/** A floating grass arena with mountains and trees. Only fills air. */
 final class Arena {
     private static final int RADIUS = 48;
     private static final int WALL_HEIGHT = 24;
@@ -45,11 +45,6 @@ final class Arena {
                 tree(level, center.offset(x, 1, z), 4 + random.nextInt(3));
                 planted++;
             }
-        }
-        for (int i = 0; i < 6; i++) {
-            double angle = Math.PI * 2 * i / 6 + 0.5;
-            TrashCans.spawn(level, center.getX() + 0.5 + Math.cos(angle) * 11, center.getY() + 1,
-                    center.getZ() + 0.5 + Math.sin(angle) * 11);
         }
     }
 

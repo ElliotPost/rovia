@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.world.entity.player.Inventory;
 import org.lwjgl.glfw.GLFW;
 
@@ -31,6 +32,20 @@ public final class RoviaClient implements ClientModInitializer {
         KeyMapping dash = key(category, "dash", GLFW.GLFW_KEY_R);
         KeyMapping block = key(category, "block", GLFW.GLFW_KEY_LEFT_ALT);
 
+        // The hub takes the title screen's place.
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.screen instanceof TitleScreen && client.getOverlay() == null && !HubScreen.classic) {
+                client.setScreen(new HubScreen());
+            }
+        });
+        // Picking a game on the hub joins it as soon as the world is up.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (HubScreen.pending != null) {
+                String command = HubScreen.pending;
+                HubScreen.pending = null;
+                client.execute(() -> handler.sendCommand(command));
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(StatePayload.TYPE, (payload, context) -> state = payload);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = StatePayload.NONE;
