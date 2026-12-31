@@ -43,9 +43,21 @@ Damage is tracked for the head, core, each arm and the legs. Earn scrap by takin
 destroying mechs. Practice drones join when you play.
 
 ### Lantern Halls
-Thirty doors, played together, with three points of shared nerve. Your lantern burns oil; **sneak** to
-shutter it. When the black tide comes, climb off the floor. When wings beat, go dark. Keep light and eyes
-on porcelain. The door you reached is saved.
+Fifty doors, played together, ending at a dead elevator. Your lantern burns oil; **sneak** to shutter it.
+Keys hide in drawers, and some drawers bite. The lamps stutter before something arrives:
+
+| Warning | What to do |
+|---|---|
+| Black tide | Get off the floor |
+| Runaway trolley | Get off the red rug |
+| Moth | Sneak |
+| The Usher | Stand in a wardrobe (black wool floor) |
+| The Listener | Hold still (looking around is fine) |
+| The Snuffer | Turn and look behind you |
+
+Porcelain figures move when you aren't watching them by lantern light. At door 50, find three fuses, set
+the breakers to match the lamps and crank the generator while everything comes at once. Losing your nerve
+there restarts only that room.
 
 ## Build
 `./gradlew build` (Java 21). The jar is in `build/libs/`.

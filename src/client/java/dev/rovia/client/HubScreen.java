@@ -45,7 +45,7 @@ public final class HubScreen extends Screen {
         {"Battlegrounds", "arena", "Fight with 6 movesets"},
         {"Egg Heist", "sag", "Raise eggs, raid nests"},
         {"Mech Battles", "mech", "Build a mech, rip arms"},
-        {"Lantern Halls", "halls", "Thirty doors in the dark"}};
+        {"Lantern Halls", "halls", "Fifty doors in the dark"}};
 
     public HubScreen() {
         super(Component.literal("Project: Rovia"));
