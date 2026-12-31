@@ -15,11 +15,11 @@ public abstract class BookClickMixin {
     @Inject(method = "clicked", at = @At("HEAD"), cancellable = true)
     private void rovia$keepBook(int slot, int button, ClickType type, Player player, CallbackInfo ci) {
         AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
-        boolean onBook = slot >= 0 && slot < menu.slots.size() && GameBook.is(menu.slots.get(slot).getItem());
+        boolean onBook = slot >= 0 && slot < menu.slots.size() && GameBook.locked(menu.slots.get(slot).getItem());
         // A number key (or the offhand key) over a slot swaps with that hotbar slot.
         boolean swapsBook = type == ClickType.SWAP && button >= 0 && button < player.getInventory().getContainerSize()
-                && GameBook.is(player.getInventory().getItem(button));
-        if (onBook || swapsBook || GameBook.is(menu.getCarried())) {
+                && GameBook.locked(player.getInventory().getItem(button));
+        if (onBook || swapsBook || GameBook.locked(menu.getCarried())) {
             ci.cancel();
         }
     }

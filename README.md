@@ -1,7 +1,8 @@
 # Project: Rovia
 
 A Fabric mod for Minecraft 1.21.11 bringing Roblox-style games to Minecraft.
-Four games so far: **Rovia Battlegrounds**, **Egg Heist**, **Mech Battles** and **Lantern Halls**.
+Six games: **Rovia Battlegrounds**, **Egg Heist**, **Mech Battles**, **Lantern Halls**, **Midnight Manor** and
+**Calamity Isle**.
 
 ## Install
 Needs Fabric Loader and Fabric API. Put the jar in `mods/`. In multiplayer, the
@@ -58,6 +59,19 @@ Keys hide in drawers, and some drawers bite. The lamps stutter before something 
 Porcelain figures move when you aren't watching them by lantern light. At door 50, find three fuses, set
 the breakers to match the lamps and crank the generator while everything comes at once. Losing your nerve
 there restarts only that room.
+
+### Midnight Manor
+A murder mystery for eight; computer guests fill empty places. The **Stalker** stabs (left click) or throws
+(right click). The **Warden** fires with right click, but shooting an innocent takes you both down; their
+revolver can be picked up. **Guests** survive until dawn, and ten coins in a round buys a revolver.
+
+### Calamity Isle
+Survive a round of flood, meteors, tornado, earthquake, lightning, blizzard, acid rain or tidal wave. The
+island is rebuilt after each one.
+
+## Lobby
+A newly created world starts you in a sky plaza with an archway to each game. `/rovia leave` in a game
+returns there, and from the lobby it takes you out into the world. Older worlds can reach it from the book.
 
 ## Build
 `./gradlew build` (Java 21). The jar is in `build/libs/`.

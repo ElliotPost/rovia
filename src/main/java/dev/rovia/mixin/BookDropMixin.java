@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class BookDropMixin {
     @Inject(method = "removeFromSelected", at = @At("HEAD"), cancellable = true)
     private void rovia$noThrow(boolean wholeStack, CallbackInfoReturnable<ItemStack> ci) {
-        if (GameBook.is(((Inventory) (Object) this).getSelectedItem())) {
+        if (GameBook.locked(((Inventory) (Object) this).getSelectedItem())) {
             ci.setReturnValue(ItemStack.EMPTY);
         }
     }
@@ -23,7 +23,7 @@ public abstract class BookDropMixin {
     private void rovia$noDeathDrop(CallbackInfo ci) {
         Inventory inventory = (Inventory) (Object) this;
         for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (GameBook.is(inventory.getItem(i))) {
+            if (GameBook.locked(inventory.getItem(i))) {
                 inventory.setItem(i, ItemStack.EMPTY);
             }
         }

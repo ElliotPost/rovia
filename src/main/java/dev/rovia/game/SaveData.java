@@ -34,6 +34,10 @@ public final class SaveData {
         public int hallsRoom = 1;
         public int hallsBest;
         public int hallsEscapes;
+        public boolean seenLobby;
+        public long manorCoins;
+        public int manorWins;
+        public int isleSurvived;
     }
 
     private static final class Data {
@@ -41,6 +45,9 @@ public final class SaveData {
         boolean cityBuilt;
         boolean foundryBuilt;
         boolean heistBuilt;
+        /** Worlds made with the mod start their players in the lobby. */
+        boolean lobbyWorld;
+        boolean lobbyBuilt;
         Map<String, PlayerData> players = new HashMap<>();
     }
 
@@ -53,6 +60,9 @@ public final class SaveData {
         file = server.getWorldPath(LevelResource.ROOT).resolve("rovia.json");
         data = new Data();
         if (!Files.exists(file)) {
+            // Only a brand new world; adding the mod to an old one leaves its players where they are.
+            data.lobbyWorld = server.overworld().getGameTime() < 200;
+            save();
             return;
         }
         try {
@@ -86,6 +96,19 @@ public final class SaveData {
 
     public static PlayerData of(UUID player) {
         return data.players.computeIfAbsent(player.toString(), id -> new PlayerData());
+    }
+
+    public static boolean lobbyWorld() {
+        return data.lobbyWorld;
+    }
+
+    public static boolean lobbyBuilt() {
+        return data.lobbyBuilt;
+    }
+
+    public static void setLobbyBuilt() {
+        data.lobbyBuilt = true;
+        save();
     }
 
     public static boolean arenaBuilt() {

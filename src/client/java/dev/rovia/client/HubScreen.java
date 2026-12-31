@@ -40,12 +40,14 @@ public final class HubScreen extends Screen {
     private final List<Button> nav = new ArrayList<>();
     private final List<Button> games = new ArrayList<>();
     /** How far each tile has lifted towards the cursor, from 0 to 1. */
-    private final float[] lift = new float[4];
+    private final float[] lift = new float[6];
     private static final String[][] GAMES = {
         {"Battlegrounds", "arena", "Fight with 6 movesets"},
         {"Egg Heist", "sag", "Raise eggs, raid nests"},
         {"Mech Battles", "mech", "Build a mech, rip arms"},
-        {"Lantern Halls", "halls", "Fifty doors in the dark"}};
+        {"Lantern Halls", "halls", "Fifty doors in the dark"},
+        {"Midnight Manor", "manor", "Who is the Stalker?"},
+        {"Calamity Isle", "isle", "Outlive the disaster"}};
 
     public HubScreen() {
         super(Component.literal("Project: Rovia"));
@@ -70,11 +72,13 @@ public final class HubScreen extends Screen {
         for (int i = 0; i < labels.length; i++) {
             nav.add(new Button(8, 54 + i * 22, SIDEBAR - 16, 18, labels[i], actions[i]));
         }
-        int cardWidth = Math.min(140, (width - SIDEBAR - 58) / GAMES.length);
+        // Three across, two down; tiles shrink to fit short windows.
+        int cardWidth = Math.min(140, (width - SIDEBAR - 48) / 3);
+        int cardHeight = Math.min(cardWidth * 2 / 3 + 28, (height - 74 - 14) / 2);
         for (int i = 0; i < GAMES.length; i++) {
             String command = GAMES[i][1];
-            games.add(new Button(SIDEBAR + 14 + i * (cardWidth + 10), 78, cardWidth, cardWidth * 2 / 3 + 56,
-                    GAMES[i][0], () -> play(command)));
+            games.add(new Button(SIDEBAR + 14 + i % 3 * (cardWidth + 10), 74 + i / 3 * (cardHeight + 8), cardWidth,
+                    cardHeight, GAMES[i][0], () -> play(command)));
         }
     }
 
@@ -137,7 +141,7 @@ public final class HubScreen extends Screen {
         }
         graphics.drawString(font, "Welcome back, " + minecraft.getUser().getName(), SIDEBAR + 24, 20, Ui.TEXT);
         graphics.drawString(font, "Pick a game and jump in.", SIDEBAR + 24, 34, 0xFFC9BEFF);
-        graphics.drawString(font, "Games", SIDEBAR + 14, 62, Ui.TEXT);
+        graphics.drawString(font, "Games", SIDEBAR + 14, 61, Ui.TEXT);
         for (int i = 0; i < games.size(); i++) {
             boolean hover = games.get(i).contains(mouseX, mouseY);
             lift[i] = Math.max(0, Math.min(1, lift[i] + (hover ? 0.2f : -0.2f) * Math.max(0.2f, partialTick)));
@@ -148,13 +152,13 @@ public final class HubScreen extends Screen {
     private void drawCard(GuiGraphics graphics, Button card, int index, boolean hover) {
         int x = card.x;
         int y = card.y - Math.round(lift[index] * 4);
-        int art = card.width * 2 / 3;
+        int art = card.height - 28;
         if (lift[index] > 0) {
             Ui.card(graphics, x - 1, y - 1, card.width + 2, card.height + 2, ACCENT);
         }
         Ui.card(graphics, x, y, card.width, card.height, Ui.PANEL);
         // Thumbnails are drawn on a 30 by 20 pixel grid.
-        int p = Math.max(1, (card.width - 4) / 30);
+        int p = Math.max(1, Math.min((card.width - 4) / 30, (art - 2) / 20));
         float labelScale = Math.min(1f, (card.width - 10f) / font.width(card.label));
         int left = x + (card.width - 30 * p) / 2;
         int top = y + 2 + (art - 20 * p) / 2;
@@ -188,7 +192,7 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 20, 7, 2, 2, 0xFFFF8A33);
             box(graphics, left, top, p, 11, 13, 3, 6, 0xFF6D7580);
             box(graphics, left, top, p, 16, 13, 3, 6, 0xFF6D7580);
-        } else {
+        } else if (index == 3) {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF0A0A12, 0xFF241A14);
             // A door standing ajar, seen by lantern light.
             box(graphics, left, top, p, 11, 2, 10, 16, 0xFF4A2E1C);
@@ -197,6 +201,23 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 3, 9, 5, 7, 0x60FFC857);
             box(graphics, left, top, p, 4, 10, 3, 5, 0xFFFFC857);
             box(graphics, left, top, p, 4, 8, 3, 1, 0xFF8A8F99);
+        } else if (index == 4) {
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF1B1035, 0xFF3A1F4A);
+            box(graphics, left, top, p, 21, 3, 4, 4, 0xFFE8E4FF);
+            box(graphics, left, top, p, 5, 8, 20, 10, 0xFF0B0712);
+            box(graphics, left, top, p, 7, 5, 5, 3, 0xFF0B0712);
+            box(graphics, left, top, p, 8, 11, 2, 3, 0xFFFFC857);
+            box(graphics, left, top, p, 14, 11, 2, 3, 0xFFFFC857);
+            box(graphics, left, top, p, 20, 11, 2, 3, 0xFFD6493A);
+        } else {
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF2A3550, 0xFFC76B3A);
+            box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);
+            box(graphics, left, top, p, 7, 13, 16, 2, 0xFF5B8A3C);
+            box(graphics, left, top, p, 18, 8, 2, 5, 0xFF8A8F99);
+            box(graphics, left, top, p, 9, 2, 8, 2, 0xFFD9DCE3);
+            box(graphics, left, top, p, 10, 4, 6, 2, 0xFFC3C7D0);
+            box(graphics, left, top, p, 11, 6, 4, 2, 0xFFADB2BD);
+            box(graphics, left, top, p, 12, 8, 2, 5, 0xFF969BA8);
         }
         graphics.pose().pushMatrix();
         graphics.pose().translate(x + 5, y + art + 5);
@@ -204,13 +225,11 @@ public final class HubScreen extends Screen {
         graphics.drawString(font, card.label, 0, 0, Ui.TEXT);
         graphics.pose().popMatrix();
         graphics.pose().pushMatrix();
-        graphics.pose().translate(x + 6, y + art + 17);
+        graphics.pose().translate(x + 5, y + art + 16);
         float small = Math.min(1f, (card.width - 10f) / font.width(GAMES[index][2]));
         graphics.pose().scale(small, small);
         graphics.drawString(font, GAMES[index][2], 0, 0, Ui.MUTED);
         graphics.pose().popMatrix();
-        Ui.card(graphics, x + 6, y + art + 31, card.width - 12, 18, hover ? Ui.ACCENT_SOFT : ACCENT);
-        graphics.drawCenteredString(font, "Play", x + card.width / 2, y + art + 36, Ui.TEXT);
     }
 
     private static void fighter(GuiGraphics graphics, int left, int top, int p, int x, int colour) {

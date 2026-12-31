@@ -50,7 +50,9 @@ public final class Rovia implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(AnimationPayload.TYPE, AnimationPayload.CODEC);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
                 !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity)
-                        && !MechBattles.isMech(entity) && !LanternHalls.isPlaying(entity));
+                        && !MechBattles.isMech(entity) && !LanternHalls.isPlaying(entity)
+                        && !dev.rovia.game.Mystery.isPlaying(entity) && !dev.rovia.game.Mystery.isGuest(entity)
+                        && !dev.rovia.game.Disasters.isPlaying(entity) && !dev.rovia.game.Lobby.isPlaying(entity));
         PayloadTypeRegistry.playS2C().register(MechPayload.TYPE, MechPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HangarPayload.TYPE, HangarPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(JoinPayload.TYPE, JoinPayload.CODEC);
@@ -75,6 +77,9 @@ public final class Rovia implements ModInitializer {
                     Battlegrounds.punch(attacker, target);
                     return InteractionResult.SUCCESS;
                 }
+                if (dev.rovia.game.Mystery.punch(attacker, entity)) {
+                    return InteractionResult.SUCCESS;
+                }
                 if (LanternHalls.click(attacker, entity) || TrashCans.grab(attacker, entity) || EggHeist.click(attacker, entity, attacker.isShiftKeyDown())
                         || EggHeist.punch(attacker, entity)) {
                     return InteractionResult.SUCCESS;
@@ -93,7 +98,8 @@ public final class Rovia implements ModInitializer {
                 Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
         // The book is left to the client, which opens the game list.
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
-            if (GameBook.is(player.getItemInHand(hand))) {
+            // Book and weapons act through item use, so a block in the way doesn't matter.
+            if (GameBook.locked(player.getItemInHand(hand))) {
                 return InteractionResult.PASS;
             }
             // Success on the client sends the click to the server, which decides about the door.
@@ -106,9 +112,17 @@ public final class Rovia implements ModInitializer {
             }
             return Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS;
         });
-        UseItemCallback.EVENT.register((player, level, hand) ->
-                Games.isPlaying(player) && !GameBook.is(player.getItemInHand(hand))
-                        ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (GameBook.isWeapon(player.getItemInHand(hand))) {
+                // Success on the client sends the click to the server, which fires the weapon.
+                if (player instanceof ServerPlayer shooter) {
+                    dev.rovia.game.Mystery.useWeapon(shooter);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            return Games.isPlaying(player) && !GameBook.is(player.getItemInHand(hand))
+                    ? InteractionResult.FAIL : InteractionResult.PASS;
+        });
 
         ServerTickEvents.END_SERVER_TICK.register(Games::tick);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> Games.onEntityLoad(entity));

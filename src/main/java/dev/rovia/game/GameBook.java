@@ -20,6 +20,50 @@ public final class GameBook {
         return data != null && data.copyTag().contains(TAG);
     }
 
+    private static final String WEAPON = "rovia_weapon";
+
+    /** The book and game weapons stay wherever the game puts them. */
+    public static boolean locked(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && (data.copyTag().contains(TAG) || data.copyTag().contains(WEAPON));
+    }
+
+    /** Puts a game weapon in the first slot, moving whatever was there out of the way. */
+    static void arm(ServerPlayer player, ItemStack weapon, String name) {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(WEAPON, true);
+        weapon.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        weapon.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        disarm(player);
+        Inventory inventory = player.getInventory();
+        ItemStack inTheWay = inventory.getItem(0);
+        if (!inTheWay.isEmpty()) {
+            int free = inventory.getFreeSlot();
+            if (free >= 0) {
+                inventory.setItem(free, inTheWay);
+            } else {
+                player.drop(inTheWay, false);
+            }
+        }
+        inventory.setItem(0, weapon);
+        stow(player);
+    }
+
+    static void disarm(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            CustomData data = inventory.getItem(i).get(DataComponents.CUSTOM_DATA);
+            if (data != null && data.copyTag().contains(WEAPON)) {
+                inventory.setItem(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    public static boolean isWeapon(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().contains(WEAPON);
+    }
+
     private static ItemStack create() {
         ItemStack book = new ItemStack(Items.KNOWLEDGE_BOOK);
         CompoundTag tag = new CompoundTag();
