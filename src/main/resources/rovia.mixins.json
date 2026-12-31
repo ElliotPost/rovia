@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.rovia.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["BlockDisplayInvoker", "DisplayInvoker", "InteractionInvoker", "MannequinInvoker"],
+  "mixins": ["BlockDisplayInvoker", "DisplayInvoker", "InteractionInvoker", "MannequinInvoker", "BookClickMixin", "BookDropMixin"],
   "injectors": { "defaultRequire": 1 }
 }

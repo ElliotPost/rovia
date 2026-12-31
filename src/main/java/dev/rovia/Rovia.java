@@ -1,18 +1,19 @@
 package dev.rovia;
 
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.rovia.game.Battlegrounds;
-import dev.rovia.game.Fighter;
 import dev.rovia.game.Panel;
 import dev.rovia.game.TrashCans;
 import dev.rovia.net.ActionPayload;
 import dev.rovia.net.AnimationPayload;
 import dev.rovia.net.StatePayload;
-import java.util.Locale;
+import dev.rovia.net.JoinPayload;
+import dev.rovia.game.LanternHalls;
+import dev.rovia.game.GameBook;
 import dev.rovia.net.MechPayload;
 import dev.rovia.net.HangarPayload;
 import dev.rovia.game.MechBattles;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Blocks;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import dev.rovia.game.SaveData;
@@ -31,7 +32,6 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,9 +49,13 @@ public final class Rovia implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(StatePayload.TYPE, StatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(AnimationPayload.TYPE, AnimationPayload.CODEC);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-                !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity) && !MechBattles.isMech(entity));
+                !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity)
+                        && !MechBattles.isMech(entity) && !LanternHalls.isPlaying(entity));
         PayloadTypeRegistry.playS2C().register(MechPayload.TYPE, MechPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HangarPayload.TYPE, HangarPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(JoinPayload.TYPE, JoinPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(JoinPayload.TYPE,
+                (payload, context) -> Games.join(context.player(), payload.game(), payload.fighter()));
         ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
                 (payload, context) -> {
                     if (payload.action() >= ActionPayload.MECH_LEFT) {
@@ -71,7 +75,7 @@ public final class Rovia implements ModInitializer {
                     Battlegrounds.punch(attacker, target);
                     return InteractionResult.SUCCESS;
                 }
-                if (TrashCans.grab(attacker, entity) || EggHeist.click(attacker, entity, attacker.isShiftKeyDown())
+                if (LanternHalls.click(attacker, entity) || TrashCans.grab(attacker, entity) || EggHeist.click(attacker, entity, attacker.isShiftKeyDown())
                         || EggHeist.punch(attacker, entity)) {
                     return InteractionResult.SUCCESS;
                 }
@@ -80,17 +84,31 @@ public final class Rovia implements ModInitializer {
         });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) ->
                 player instanceof ServerPlayer clicker && hand == InteractionHand.MAIN_HAND
-                        && (TrashCans.grab(clicker, entity)
+                        && (TrashCans.grab(clicker, entity) || LanternHalls.click(clicker, entity)
                                 || EggHeist.click(clicker, entity, clicker.isShiftKeyDown()))
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
 
         // Players in a game can't dig up the map or build with whatever they carry.
         AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
                 Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
-        UseBlockCallback.EVENT.register((player, level, hand, hitResult) ->
-                Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+        // The book is left to the client, which opens the game list.
+        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+            if (GameBook.is(player.getItemInHand(hand))) {
+                return InteractionResult.PASS;
+            }
+            // Success on the client sends the click to the server, which decides about the door.
+            if (level.isClientSide() && Games.isPlaying(player)
+                    && level.getBlockState(hitResult.getBlockPos()).is(Blocks.DARK_OAK_DOOR)) {
+                return InteractionResult.SUCCESS;
+            }
+            if (player instanceof ServerPlayer opener && LanternHalls.useDoor(opener, hitResult.getBlockPos())) {
+                return InteractionResult.SUCCESS;
+            }
+            return Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS;
+        });
         UseItemCallback.EVENT.register((player, level, hand) ->
-                Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+                Games.isPlaying(player) && !GameBook.is(player.getItemInHand(hand))
+                        ? InteractionResult.FAIL : InteractionResult.PASS);
 
         ServerTickEvents.END_SERVER_TICK.register(Games::tick);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> Games.onEntityLoad(entity));
@@ -102,34 +120,12 @@ public final class Rovia implements ModInitializer {
                 server.execute(() -> Games.stop(handler.player)));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> Games.shutdown());
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> {
-            LiteralArgumentBuilder<CommandSourceStack> arena = Commands.literal("arena").executes(context -> {
-                Games.joinArena(context.getSource().getPlayerOrException(), null);
-                return 1;
-            });
-            for (Fighter fighter : Fighter.values()) {
-                arena.then(Commands.literal(fighter.name().toLowerCase(Locale.ROOT))
-                        .requires(source -> fighter != Fighter.PANEL || source.getPlayer() == null
-                                || Panel.mayUse(source.getPlayer()))
-                        .executes(context -> {
-                            Games.joinArena(context.getSource().getPlayerOrException(), fighter);
+        // Games are joined from the book; leaving is the one command.
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) ->
+                dispatcher.register(Commands.literal("rovia")
+                        .then(Commands.literal("leave").executes(context -> {
+                            Games.leave(context.getSource().getPlayerOrException());
                             return 1;
-                        }));
-            }
-            dispatcher.register(Commands.literal("rovia")
-                    .then(arena)
-                    .then(Commands.literal(Games.HEIST).executes(context -> {
-                        Games.joinHeist(context.getSource().getPlayerOrException());
-                        return 1;
-                    }))
-                    .then(Commands.literal(Games.MECH).executes(context -> {
-                        Games.joinMech(context.getSource().getPlayerOrException());
-                        return 1;
-                    }))
-                    .then(Commands.literal("leave").executes(context -> {
-                        Games.leave(context.getSource().getPlayerOrException());
-                        return 1;
-                    })));
-        });
+                        }))));
     }
 }

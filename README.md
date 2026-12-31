@@ -1,21 +1,16 @@
 # Project: Rovia
 
 A Fabric mod for Minecraft 1.21.11 bringing Roblox-style games to Minecraft.
-Three games so far: **Rovia Battlegrounds**, **Egg Heist** and **Mech Battles**.
+Four games so far: **Rovia Battlegrounds**, **Egg Heist**, **Mech Battles** and **Lantern Halls**.
 
 ## Install
 Needs Fabric Loader and Fabric API. Put the jar in `mods/`. In multiplayer, the
 server and every player need it, and PvP must be on.
 
 ## Play
-The main menu is a game hub: **Play** on a tile opens the "Project Rovia" world and joins that game.
-In any world, the same things are commands:
-
-- `/rovia arena` joins Battlegrounds with your last fighter; `/rovia arena <fighter>` picks breaker, arc,
-  tempest, servo, vex, kestrel or panel (operators only, except in single player).
-- `/rovia sag` joins Egg Heist.
-- `/rovia mech` joins Mech Battles.
-- `/rovia leave` takes you back to where you were.
+Every player carries a **Rovia Games** book in the last hotbar slot. It can't be dropped or moved.
+Right click it (or press **9** while fighting) to pick a game. The main menu's tiles do the same from
+outside a world. `/rovia leave` is the only command: it takes you back to where you were.
 
 Maps are built high above the world the first time they're needed, and saved with it, along with
 your game, fighter, coins and eggs (`rovia.json` in the world folder).
@@ -46,6 +41,11 @@ sneak-click your own egg to sell it. Two grey nests are guarded by sentries, so 
 
 Damage is tracked for the head, core, each arm and the legs. Earn scrap by taking arms and
 destroying mechs. Practice drones join when you play.
+
+### Lantern Halls
+Thirty doors, played together, with three points of shared nerve. Your lantern burns oil; **sneak** to
+shutter it. When the black tide comes, climb off the floor. When wings beat, go dark. Keep light and eyes
+on porcelain. The door you reached is saved.
 
 ## Build
 `./gradlew build` (Java 21). The jar is in `build/libs/`.

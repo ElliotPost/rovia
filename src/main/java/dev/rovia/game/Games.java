@@ -20,6 +20,8 @@ public final class Games {
     public static final String ARENA = "arena";
     public static final String HEIST = "sag";
     public static final String MECH = "mech";
+    public static final String HALLS = "halls";
+    static final BlockPos HALLS_START = new BlockPos(3000, 120, 5000);
     /** The maps float high above the overworld, well away from spawn. */
     static final BlockPos ARENA_CENTER = new BlockPos(3000, 200, 4200);
     static final BlockPos HEIST_CENTER = new BlockPos(3000, 200, 3400);
@@ -29,7 +31,8 @@ public final class Games {
     private static long ticks;
 
     public static boolean isPlaying(Entity entity) {
-        return Battlegrounds.isFighter(entity) || EggHeist.isPlaying(entity) || MechBattles.isPilot(entity);
+        return Battlegrounds.isFighter(entity) || EggHeist.isPlaying(entity) || MechBattles.isPilot(entity)
+                || LanternHalls.isPlaying(entity);
     }
 
     /** Joins the arena, with the last used fighter when none is named. */
@@ -87,7 +90,28 @@ public final class Games {
         SaveData.save();
     }
 
+    public static void joinHalls(ServerPlayer player) {
+        SaveData.PlayerData data = SaveData.of(player.getUUID());
+        enter(player, data, HALLS);
+        LanternHalls.join(player, overworld(player));
+        SaveData.save();
+    }
+
+    /** A game picked from the book or the hub. */
+    public static void join(ServerPlayer player, String game, int fighter) {
+        switch (game) {
+            case ARENA -> joinArena(player, fighter >= 0 && fighter < Fighter.values().length
+                    ? Fighter.values()[fighter] : null);
+            case HEIST -> joinHeist(player);
+            case MECH -> joinMech(player);
+            case HALLS -> joinHalls(player);
+            default -> {
+            }
+        }
+    }
+
     private static void enter(ServerPlayer player, SaveData.PlayerData data, String game) {
+        GameBook.stow(player);
         if (data.game == null) {
             data.back = new double[] {player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()};
             data.backDimension = player.level().dimension().identifier().toString();
@@ -118,6 +142,7 @@ public final class Games {
         Battlegrounds.leave(player);
         EggHeist.leave(player);
         MechBattles.leave(player);
+        LanternHalls.leave(player);
     }
 
     /** Puts a returning player back into the game they logged out of. */
@@ -125,7 +150,9 @@ public final class Games {
         String game = SaveData.of(player.getUUID()).game;
         // Anything a mech left on a player who logged out is taken off first.
         MechBattles.strip(player);
-        if (MECH.equals(game)) {
+        if (HALLS.equals(game)) {
+            joinHalls(player);
+        } else if (MECH.equals(game)) {
             joinMech(player);
         } else if (ARENA.equals(game)) {
             joinArena(player, null);
@@ -144,6 +171,8 @@ public final class Games {
         } else if (MECH.equals(game)) {
             teleport(player, level, MECH_CENTER.getX() + 0.5, MECH_CENTER.getY() + 1, MECH_CENTER.getZ() - 13.5);
             MechBattles.join(player);
+        } else if (HALLS.equals(game)) {
+            LanternHalls.sendToRoom(player, level);
         }
     }
 
@@ -159,6 +188,8 @@ public final class Games {
         Battlegrounds.tick(server);
         EggHeist.tick(server);
         MechBattles.tick(server);
+        LanternHalls.tick(server);
+        server.getPlayerList().getPlayers().forEach(GameBook::keep);
         if (++ticks % 100 == 0) {
             SaveData.save();
         }
@@ -171,6 +202,7 @@ public final class Games {
         Panel.clear();
         EggHeist.clear();
         MechBattles.clear();
+        LanternHalls.clear();
         Battlegrounds.clear();
         STALE.clear();
         Props.forgetAll();

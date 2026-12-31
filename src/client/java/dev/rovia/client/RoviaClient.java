@@ -2,6 +2,14 @@ package dev.rovia.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.rovia.Rovia;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import dev.rovia.net.JoinPayload;
+import dev.rovia.game.GameBook;
 import dev.rovia.net.ActionPayload;
 import dev.rovia.net.AnimationPayload;
 import dev.rovia.net.StatePayload;
@@ -43,10 +51,13 @@ public final class RoviaClient implements ClientModInitializer {
             if (HubScreen.pending != null) {
                 String command = HubScreen.pending;
                 HubScreen.pending = null;
-                client.execute(() -> handler.sendCommand(command));
+                client.execute(() -> ClientPlayNetworking.send(new JoinPayload(command, -1)));
             }
         });
         MechClient.register(category);
+        // Right clicking the book opens the game list.
+        UseItemCallback.EVENT.register((player, level, hand) -> openBook(player, level, hand));
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> openBook(player, level, hand));
         ClientPlayNetworking.registerGlobalReceiver(StatePayload.TYPE, (payload, context) -> state = payload);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = StatePayload.NONE;
@@ -107,6 +118,14 @@ public final class RoviaClient implements ClientModInitializer {
         });
     }
 
+    private static InteractionResult openBook(Player player, Level level, InteractionHand hand) {
+        if (level.isClientSide() && GameBook.is(player.getItemInHand(hand))) {
+            Minecraft.getInstance().setScreen(new GamesScreen());
+            return InteractionResult.FAIL;
+        }
+        return InteractionResult.PASS;
+    }
+
     /** Only four slots exist while fighting, and switching to one uses its move. */
     private void useSlots(Minecraft client) {
         Inventory inventory = client.player.getInventory();
@@ -120,6 +139,8 @@ public final class RoviaClient implements ClientModInitializer {
             while (client.options.keyHotbarSlots[i].consumeClick()) {
                 if (i < SLOTS) {
                     pressed = i;
+                } else if (i == GameBook.SLOT) {
+                    client.setScreen(new GamesScreen());
                 }
             }
         }

@@ -40,11 +40,12 @@ public final class HubScreen extends Screen {
     private final List<Button> nav = new ArrayList<>();
     private final List<Button> games = new ArrayList<>();
     /** How far each tile has lifted towards the cursor, from 0 to 1. */
-    private final float[] lift = new float[3];
+    private final float[] lift = new float[4];
     private static final String[][] GAMES = {
-        {"Battlegrounds", "rovia arena", "Fight with 6 movesets"},
-        {"Egg Heist", "rovia sag", "Raise eggs, raid nests"},
-        {"Mech Battles", "rovia mech", "Build a mech, rip arms"}};
+        {"Battlegrounds", "arena", "Fight with 6 movesets"},
+        {"Egg Heist", "sag", "Raise eggs, raid nests"},
+        {"Mech Battles", "mech", "Build a mech, rip arms"},
+        {"Lantern Halls", "halls", "Thirty doors in the dark"}};
 
     public HubScreen() {
         super(Component.literal("Project: Rovia"));
@@ -69,7 +70,7 @@ public final class HubScreen extends Screen {
         for (int i = 0; i < labels.length; i++) {
             nav.add(new Button(8, 54 + i * 22, SIDEBAR - 16, 18, labels[i], actions[i]));
         }
-        int cardWidth = Math.min(140, (width - SIDEBAR - 48) / GAMES.length);
+        int cardWidth = Math.min(140, (width - SIDEBAR - 58) / GAMES.length);
         for (int i = 0; i < GAMES.length; i++) {
             String command = GAMES[i][1];
             games.add(new Button(SIDEBAR + 14 + i * (cardWidth + 10), 78, cardWidth, cardWidth * 2 / 3 + 56,
@@ -154,6 +155,7 @@ public final class HubScreen extends Screen {
         Ui.card(graphics, x, y, card.width, card.height, Ui.PANEL);
         // Thumbnails are drawn on a 30 by 20 pixel grid.
         int p = Math.max(1, (card.width - 4) / 30);
+        float labelScale = Math.min(1f, (card.width - 10f) / font.width(card.label));
         int left = x + (card.width - 30 * p) / 2;
         int top = y + 2 + (art - 20 * p) / 2;
         if (index == 0) {
@@ -174,7 +176,7 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 9, 8, 12, 5, 0xFF7CE0D0);
             box(graphics, left, top, p, 10, 13, 10, 2, 0xFF4FB8AB);
             box(graphics, left, top, p, 12, 7, 2, 3, 0xFFE8FFFB);
-        } else {
+        } else if (index == 2) {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF2B4A5E, 0xFF101820);
             box(graphics, left, top, p, 12, 2, 6, 4, 0xFF9AA4B2);
             box(graphics, left, top, p, 13, 3, 4, 1, 0xFF6CF0FF);
@@ -186,8 +188,21 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 20, 7, 2, 2, 0xFFFF8A33);
             box(graphics, left, top, p, 11, 13, 3, 6, 0xFF6D7580);
             box(graphics, left, top, p, 16, 13, 3, 6, 0xFF6D7580);
+        } else {
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF0A0A12, 0xFF241A14);
+            // A door standing ajar, seen by lantern light.
+            box(graphics, left, top, p, 11, 2, 10, 16, 0xFF4A2E1C);
+            box(graphics, left, top, p, 12, 3, 4, 14, 0xFF050507);
+            box(graphics, left, top, p, 18, 10, 1, 2, 0xFFFFC857);
+            box(graphics, left, top, p, 3, 9, 5, 7, 0x60FFC857);
+            box(graphics, left, top, p, 4, 10, 3, 5, 0xFFFFC857);
+            box(graphics, left, top, p, 4, 8, 3, 1, 0xFF8A8F99);
         }
-        graphics.drawString(font, card.label, x + 6, y + art + 5, Ui.TEXT);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x + 5, y + art + 5);
+        graphics.pose().scale(labelScale, labelScale);
+        graphics.drawString(font, card.label, 0, 0, Ui.TEXT);
+        graphics.pose().popMatrix();
         graphics.pose().pushMatrix();
         graphics.pose().translate(x + 6, y + art + 17);
         float small = Math.min(1f, (card.width - 10f) / font.width(GAMES[index][2]));

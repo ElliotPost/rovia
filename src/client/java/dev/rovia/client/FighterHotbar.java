@@ -33,6 +33,8 @@ final class FighterHotbar {
             }
         }
 
+        graphics.drawString(font, "9: games", left + WIDTH * 4 + 4, top + 7, 0xFFB0B3BF);
+
         // The ultimate meter sits above the health bar.
         int meterTop = top - 34;
         boolean full = state.meter() >= 100;

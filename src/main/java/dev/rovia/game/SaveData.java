@@ -31,6 +31,9 @@ public final class SaveData {
         public long mechOwned;
         public long scrap = 100;
         public int mechKills;
+        public int hallsRoom = 1;
+        public int hallsBest;
+        public int hallsEscapes;
     }
 
     private static final class Data {

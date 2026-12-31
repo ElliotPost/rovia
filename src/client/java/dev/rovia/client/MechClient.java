@@ -93,6 +93,9 @@ public final class MechClient {
                 }
                 client.options.keyAttack.setDown(false);
             }
+            while (client.options.keyHotbarSlots[dev.rovia.game.GameBook.SLOT].consumeClick()) {
+                client.setScreen(new GamesScreen());
+            }
             while (rip.consumeClick()) {
                 send(ActionPayload.MECH_RIP);
             }

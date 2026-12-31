@@ -43,7 +43,7 @@ public final class Battlegrounds {
         sync(player);
         player.sendSystemMessage(Component.literal("You are now " + fighter.title
                 + ". Left click to combo, switch slots 1-4 to use moves, G ultimate, R dash, hold Left Alt to block."
-                + " /rovia arena <name> changes fighter."));
+                + " The book (slot 9) changes fighter or game."));
     }
 
     static void leave(ServerPlayer player) {
