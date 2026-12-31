@@ -1,8 +1,8 @@
 # Project: Rovia
 
 A Fabric mod for Minecraft 1.21.11 bringing Roblox-style games to Minecraft.
-Six games: **Rovia Battlegrounds**, **Egg Heist**, **Mech Battles**, **Lantern Halls**, **Midnight Manor** and
-**Calamity Isle**.
+Seven games: **Rovia Battlegrounds**, **Egg Heist**, **Mech Battles**, **Lantern Halls**, **Midnight Manor**,
+**Calamity Isle** and **Driftworks**.
 
 ## Install
 Needs Fabric Loader and Fabric API. Put the jar in `mods/`. In multiplayer, the
@@ -68,6 +68,12 @@ revolver can be picked up. **Guests** survive until dawn, and ten coins in a rou
 ### Calamity Isle
 Survive a round of flood, meteors, tornado, earthquake, lightning, blizzard, acid rain or tidal wave. The
 island is rebuilt after each one.
+
+### Driftworks
+Start with a small raft. Right click with a material to add a block, left click to take it back, buy more at
+the shop stalls and click **LAUNCH** to sail. Steer with left and right. Rocks, logs, ice, gates and cannons
+knock blocks off; too much stone or iron without planks or floats sinks you. You earn gold for distance and
+250 for reaching the treasure, and your raft is repaired after every run.
 
 ## Lobby
 A newly created world starts you in a sky plaza with an archway to each game. `/rovia leave` in a game

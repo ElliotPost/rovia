@@ -38,6 +38,12 @@ public final class SaveData {
         public long manorCoins;
         public int manorWins;
         public int isleSurvived;
+        /** Raft blocks as x, y, z, material; null before the first visit. */
+        public java.util.List<int[]> boat;
+        public int[] boatStock;
+        public long boatCoins = 60;
+        public int boatBest;
+        public int boatFinishes;
     }
 
     private static final class Data {
@@ -47,7 +53,7 @@ public final class SaveData {
         boolean heistBuilt;
         /** Worlds made with the mod start their players in the lobby. */
         boolean lobbyWorld;
-        boolean lobbyBuilt;
+        int lobbyVersion;
         Map<String, PlayerData> players = new HashMap<>();
     }
 
@@ -103,11 +109,11 @@ public final class SaveData {
     }
 
     public static boolean lobbyBuilt() {
-        return data.lobbyBuilt;
+        return data.lobbyVersion >= 2;
     }
 
     public static void setLobbyBuilt() {
-        data.lobbyBuilt = true;
+        data.lobbyVersion = 2;
         save();
     }
 

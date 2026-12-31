@@ -34,10 +34,10 @@ public final class GamesScreen extends Screen {
         }
         String[][] games = {{"Battlegrounds", "arena"}, {"Egg Heist", "sag"}, {"Mech Battles", "mech"},
             {"Lantern Halls", "halls"}, {"Midnight Manor", "manor"}, {"Calamity Isle", "isle"},
-            {"Lobby", "lobby"}};
+            {"Driftworks", "boat"}, {"Lobby", "lobby"}};
         for (int i = 0; i < games.length; i++) {
             String id = games[i][1];
-            add(games[i][0], width / 2 - 122 + (i % 2) * 124, 62 + (i / 2) * 26, i == 6 ? 244 : 120, () -> {
+            add(games[i][0], width / 2 - 122 + (i % 2) * 124, 62 + (i / 2) * 26, i == games.length - 1 && i % 2 == 0 ? 244 : 120, () -> {
                 if (id.equals("arena")) {
                     choosingFighter = true;
                     rebuildWidgets();

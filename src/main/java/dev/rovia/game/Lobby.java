@@ -30,7 +30,8 @@ public final class Lobby {
         new Gate(Games.ARENA, "Battlegrounds", Blocks.RED_CONCRETE, Blocks.RED_STAINED_GLASS, -9, -16, false),
         new Gate(Games.HEIST, "Egg Heist", Blocks.YELLOW_CONCRETE, Blocks.YELLOW_STAINED_GLASS, 0, -18, false),
         new Gate(Games.MECH, "Mech Battles", Blocks.LIGHT_BLUE_CONCRETE, Blocks.LIGHT_BLUE_STAINED_GLASS, 9, -16, false),
-        new Gate(Games.HALLS, "Lantern Halls", Blocks.BROWN_CONCRETE, Blocks.ORANGE_STAINED_GLASS, -18, 0, true),
+        new Gate(Games.HALLS, "Lantern Halls", Blocks.BROWN_CONCRETE, Blocks.ORANGE_STAINED_GLASS, -18, -5, true),
+        new Gate(Games.BOAT, "Driftworks", Blocks.CYAN_CONCRETE, Blocks.CYAN_STAINED_GLASS, -18, 5, true),
         new Gate(Games.MANOR, "Midnight Manor", Blocks.PURPLE_CONCRETE, Blocks.PURPLE_STAINED_GLASS, 18, -5, true),
         new Gate(Games.ISLE, "Calamity Isle", Blocks.GREEN_CONCRETE, Blocks.LIME_STAINED_GLASS, 18, 5, true),
     };
@@ -73,6 +74,14 @@ public final class Lobby {
     }
 
     private static void build(Builder b) {
+        // Clear an older layout of the plaza first.
+        for (int x = -RADIUS + 2; x <= RADIUS - 2; x++) {
+            for (int z = -RADIUS + 2; z <= RADIUS - 2; z++) {
+                if (x * x + z * z <= (RADIUS - 2) * (RADIUS - 2)) {
+                    b.fill(x, 1, z, x, 15, z, Blocks.AIR);
+                }
+            }
+        }
         for (int x = -RADIUS; x <= RADIUS; x++) {
             for (int z = -RADIUS; z <= RADIUS; z++) {
                 double r = Math.sqrt(x * x + z * z);
@@ -158,7 +167,7 @@ public final class Lobby {
             int lz = gate.z + (gate.facesX ? 3 : 0);
             b.set(lx, 6, lz, Blocks.LANTERN);
         }
-        for (int[] tree : new int[][] {{-14, 11}, {14, 14}, {-17, -9}, {17, -13}, {-8, 18}, {8, 19}}) {
+        for (int[] tree : new int[][] {{-12, 14}, {14, 14}, {-13, -12}, {17, -13}, {-8, 18}, {8, 19}}) {
             for (int x = -1; x <= 1; x++) {
                 for (int z = -1; z <= 1; z++) {
                     b.set(tree[0] + x, 1, tree[1] + z, x == 0 && z == 0 ? Blocks.GRASS_BLOCK : Blocks.STONE_BRICK_SLAB);
@@ -187,6 +196,7 @@ public final class Lobby {
             return;
         }
         if (LABELS.stream().noneMatch(Entity::isAlive)) {
+            LABELS.forEach(Props::discard);
             LABELS.clear();
             // The box is tall because the game only draws small things' names from close by.
             for (Gate gate : GATES) {

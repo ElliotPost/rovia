@@ -24,6 +24,7 @@ public final class Games {
     public static final String MANOR = "manor";
     public static final String ISLE = "isle";
     public static final String LOBBY = "lobby";
+    public static final String BOAT = "boat";
     static final BlockPos HALLS_START = new BlockPos(3000, 120, 5000);
     /** The maps float high above the overworld, well away from spawn. */
     static final BlockPos ARENA_CENTER = new BlockPos(3000, 200, 4200);
@@ -36,7 +37,8 @@ public final class Games {
     public static boolean isPlaying(Entity entity) {
         return Battlegrounds.isFighter(entity) || EggHeist.isPlaying(entity) || MechBattles.isPilot(entity)
                 || LanternHalls.isPlaying(entity)
-                || Mystery.isPlaying(entity) || Disasters.isPlaying(entity) || Lobby.isPlaying(entity);
+                || Mystery.isPlaying(entity) || Disasters.isPlaying(entity) || Lobby.isPlaying(entity)
+                || Driftworks.isPlaying(entity);
     }
 
     /** Joins the arena, with the last used fighter when none is named. */
@@ -121,6 +123,12 @@ public final class Games {
         SaveData.save();
     }
 
+    public static void joinBoat(ServerPlayer player) {
+        enter(player, SaveData.of(player.getUUID()), BOAT);
+        Driftworks.join(player, overworld(player));
+        SaveData.save();
+    }
+
     /** A game picked from the book or the hub. */
     public static void join(ServerPlayer player, String game, int fighter) {
         switch (game) {
@@ -132,6 +140,7 @@ public final class Games {
             case MANOR -> joinMystery(player);
             case ISLE -> joinDisasters(player);
             case LOBBY -> joinLobby(player);
+            case BOAT -> joinBoat(player);
             default -> {
             }
         }
@@ -179,6 +188,7 @@ public final class Games {
         Mystery.leave(player);
         Disasters.leave(player);
         Lobby.leave(player);
+        Driftworks.leave(player);
     }
 
     /** Puts a returning player back into the game they logged out of. */
@@ -191,6 +201,8 @@ public final class Games {
             if (SaveData.lobbyWorld() && !SaveData.of(player.getUUID()).seenLobby) {
                 joinLobby(player);
             }
+        } else if (BOAT.equals(game)) {
+            joinBoat(player);
         } else if (LOBBY.equals(game)) {
             joinLobby(player);
         } else if (MANOR.equals(game)) {
@@ -220,6 +232,8 @@ public final class Games {
             MechBattles.join(player);
         } else if (HALLS.equals(game)) {
             LanternHalls.sendToRoom(player, level);
+        } else if (BOAT.equals(game)) {
+            Driftworks.sendToDock(player, level);
         } else if (LOBBY.equals(game)) {
             Lobby.sendToSpawn(player, level);
         } else if (MANOR.equals(game)) {
@@ -245,6 +259,7 @@ public final class Games {
         Mystery.tick(server);
         Disasters.tick(server);
         Lobby.tick(server);
+        Driftworks.tick(server);
         server.getPlayerList().getPlayers().forEach(GameBook::keep);
         if (++ticks % 100 == 0) {
             SaveData.save();
@@ -262,6 +277,7 @@ public final class Games {
         Mystery.clear();
         Disasters.clear();
         Lobby.clear();
+        Driftworks.clear();
         Battlegrounds.clear();
         STALE.clear();
         Props.forgetAll();

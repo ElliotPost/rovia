@@ -49,6 +49,31 @@ public final class GameBook {
         stow(player);
     }
 
+    /** Puts a game tool in a hotbar slot, keeping whatever the player had there. */
+    static void put(ServerPlayer player, int slot, ItemStack tool, String name) {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(WEAPON, true);
+        tool.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        tool.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        Inventory inventory = player.getInventory();
+        ItemStack inTheWay = inventory.getItem(slot);
+        if (!inTheWay.isEmpty() && !isWeapon(inTheWay)) {
+            int free = -1;
+            for (int i = 9; i < 36; i++) {
+                if (inventory.getItem(i).isEmpty()) {
+                    free = i;
+                    break;
+                }
+            }
+            if (free >= 0) {
+                inventory.setItem(free, inTheWay);
+            } else {
+                player.drop(inTheWay, false);
+            }
+        }
+        inventory.setItem(slot, tool);
+    }
+
     static void disarm(ServerPlayer player) {
         Inventory inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {

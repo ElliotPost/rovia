@@ -40,14 +40,15 @@ public final class HubScreen extends Screen {
     private final List<Button> nav = new ArrayList<>();
     private final List<Button> games = new ArrayList<>();
     /** How far each tile has lifted towards the cursor, from 0 to 1. */
-    private final float[] lift = new float[6];
+    private final float[] lift = new float[7];
     private static final String[][] GAMES = {
         {"Battlegrounds", "arena", "Fight with 6 movesets"},
         {"Egg Heist", "sag", "Raise eggs, raid nests"},
         {"Mech Battles", "mech", "Build a mech, rip arms"},
         {"Lantern Halls", "halls", "Fifty doors in the dark"},
         {"Midnight Manor", "manor", "Who is the Stalker?"},
-        {"Calamity Isle", "isle", "Outlive the disaster"}};
+        {"Calamity Isle", "isle", "Outlive the disaster"},
+        {"Driftworks", "boat", "Build a raft, find gold"}};
 
     public HubScreen() {
         super(Component.literal("Project: Rovia"));
@@ -72,12 +73,12 @@ public final class HubScreen extends Screen {
         for (int i = 0; i < labels.length; i++) {
             nav.add(new Button(8, 54 + i * 22, SIDEBAR - 16, 18, labels[i], actions[i]));
         }
-        // Three across, two down; tiles shrink to fit short windows.
-        int cardWidth = Math.min(140, (width - SIDEBAR - 48) / 3);
+        // Four across, two down; tiles shrink to fit short windows.
+        int cardWidth = Math.min(140, (width - SIDEBAR - 58) / 4);
         int cardHeight = Math.min(cardWidth * 2 / 3 + 28, (height - 74 - 14) / 2);
         for (int i = 0; i < GAMES.length; i++) {
             String command = GAMES[i][1];
-            games.add(new Button(SIDEBAR + 14 + i % 3 * (cardWidth + 10), 74 + i / 3 * (cardHeight + 8), cardWidth,
+            games.add(new Button(SIDEBAR + 14 + i % 4 * (cardWidth + 10), 74 + i / 4 * (cardHeight + 8), cardWidth,
                     cardHeight, GAMES[i][0], () -> play(command)));
         }
     }
@@ -209,7 +210,7 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 8, 11, 2, 3, 0xFFFFC857);
             box(graphics, left, top, p, 14, 11, 2, 3, 0xFFFFC857);
             box(graphics, left, top, p, 20, 11, 2, 3, 0xFFD6493A);
-        } else {
+        } else if (index == 5) {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF2A3550, 0xFFC76B3A);
             box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);
             box(graphics, left, top, p, 7, 13, 16, 2, 0xFF5B8A3C);
@@ -218,6 +219,14 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 10, 4, 6, 2, 0xFFC3C7D0);
             box(graphics, left, top, p, 11, 6, 4, 2, 0xFFADB2BD);
             box(graphics, left, top, p, 12, 8, 2, 5, 0xFF969BA8);
+        } else {
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF8FD6F0, 0xFF2F7FB0);
+            box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);
+            box(graphics, left, top, p, 7, 13, 16, 2, 0xFFA9713F);
+            box(graphics, left, top, p, 8, 15, 14, 1, 0xFF7A4E2A);
+            box(graphics, left, top, p, 14, 3, 1, 10, 0xFF5A3A20);
+            box(graphics, left, top, p, 15, 4, 7, 6, 0xFFF2EFE6);
+            box(graphics, left, top, p, 24, 11, 3, 4, 0xFFFFC857);
         }
         graphics.pose().pushMatrix();
         graphics.pose().translate(x + 5, y + art + 5);

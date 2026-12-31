@@ -52,7 +52,8 @@ public final class Rovia implements ModInitializer {
                 !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity)
                         && !MechBattles.isMech(entity) && !LanternHalls.isPlaying(entity)
                         && !dev.rovia.game.Mystery.isPlaying(entity) && !dev.rovia.game.Mystery.isGuest(entity)
-                        && !dev.rovia.game.Disasters.isPlaying(entity) && !dev.rovia.game.Lobby.isPlaying(entity));
+                        && !dev.rovia.game.Disasters.isPlaying(entity) && !dev.rovia.game.Lobby.isPlaying(entity)
+                        && !dev.rovia.game.Driftworks.isPlaying(entity));
         PayloadTypeRegistry.playS2C().register(MechPayload.TYPE, MechPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HangarPayload.TYPE, HangarPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(JoinPayload.TYPE, JoinPayload.CODEC);
@@ -77,6 +78,9 @@ public final class Rovia implements ModInitializer {
                     Battlegrounds.punch(attacker, target);
                     return InteractionResult.SUCCESS;
                 }
+                if (dev.rovia.game.Driftworks.click(attacker, entity)) {
+                    return InteractionResult.SUCCESS;
+                }
                 if (dev.rovia.game.Mystery.punch(attacker, entity)) {
                     return InteractionResult.SUCCESS;
                 }
@@ -90,14 +94,30 @@ public final class Rovia implements ModInitializer {
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) ->
                 player instanceof ServerPlayer clicker && hand == InteractionHand.MAIN_HAND
                         && (TrashCans.grab(clicker, entity) || LanternHalls.click(clicker, entity)
+                                || dev.rovia.game.Driftworks.click(clicker, entity)
                                 || EggHeist.click(clicker, entity, clicker.isShiftKeyDown()))
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
 
         // Players in a game can't dig up the map or build with whatever they carry.
-        AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
-                Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS);
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+            // On the client success sends the click on; the raft builder handles it on the server.
+            if (dev.rovia.game.Driftworks.isPlaying(player)) {
+                if (player instanceof ServerPlayer builder) {
+                    dev.rovia.game.Driftworks.remove(builder, pos);
+                }
+                return InteractionResult.SUCCESS;
+            }
+            return Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS;
+        });
         // The book is left to the client, which opens the game list.
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+            if (dev.rovia.game.Driftworks.isPlaying(player)
+                    && GameBook.isWeapon(player.getItemInHand(hand))) {
+                if (player instanceof ServerPlayer builder) {
+                    dev.rovia.game.Driftworks.place(builder, hitResult.getBlockPos(), hitResult.getDirection());
+                }
+                return InteractionResult.SUCCESS;
+            }
             // Book and weapons act through item use, so a block in the way doesn't matter.
             if (GameBook.locked(player.getItemInHand(hand))) {
                 return InteractionResult.PASS;

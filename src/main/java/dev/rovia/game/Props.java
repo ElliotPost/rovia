@@ -59,6 +59,12 @@ public final class Props {
         return entity.getTags().contains(TAG) && !LIVE.contains(entity.getUUID());
     }
 
+    /** Drops a prop for good: if its chunk was unloaded, the copy in there is removed when it loads. */
+    static void discard(Entity entity) {
+        LIVE.remove(entity.getUUID());
+        entity.discard();
+    }
+
     static void forgetAll() {
         LIVE.clear();
     }
