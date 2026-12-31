@@ -25,7 +25,7 @@ public final class RoviaClient implements ClientModInitializer {
             key(category, "ultimate", GLFW.GLFW_KEY_G),
             key(category, "dash", GLFW.GLFW_KEY_R),
         };
-        KeyMapping block = key(category, "block", GLFW.GLFW_KEY_F);
+        KeyMapping block = key(category, "block", GLFW.GLFW_KEY_LEFT_ALT);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || !ClientPlayNetworking.canSend(ActionPayload.TYPE)) {

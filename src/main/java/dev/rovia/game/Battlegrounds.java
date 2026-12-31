@@ -40,7 +40,7 @@ public final class Battlegrounds {
         FIGHTERS.put(player.getUUID(), new FighterState(fighter));
         sendToArena(player);
         player.sendSystemMessage(Component.literal("You are now " + fighter.title
-                + ". Punch to combo, Z X C V for moves, G ultimate, R dash, hold F to block."));
+                + ". Punch to combo, Z X C V for moves, G ultimate, R dash, hold Left Alt to block."));
     }
 
     public static void leave(ServerPlayer player) {
@@ -132,7 +132,6 @@ public final class Battlegrounds {
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 ultimate ? SoundEvents.LIGHTNING_BOLT_THUNDER : SoundEvents.PLAYER_ATTACK_SWEEP,
                 SoundSource.PLAYERS, 1f, ultimate ? 0.8f : 1f);
-        player.sendSystemMessage(Component.literal(move.name()), true);
     }
 
     private static void hit(ServerPlayer attacker, FighterState state, LivingEntity target,
