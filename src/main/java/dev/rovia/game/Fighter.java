@@ -39,7 +39,14 @@ public enum Fighter {
                     new Move("Crescent", Move.Shape.BEAM, 160, 5f, 14, 0.8, 0.2, 0),
                     new Move("Whirlwind", Move.Shape.BURST, 220, 5f, 4.5, 1.6, 0.4, 0),
                     new Move("Rising Edge", Move.Shape.CONE, 200, 5f, 4, 0.2, 1.2, 0.5)),
-            new Move("Thousand Cuts", Move.Shape.BURST, 0, 15f, 8, 0.4, 0.8, 0));
+            new Move("Thousand Cuts", Move.Shape.BURST, 0, 15f, 8, 0.4, 0.8, 0)),
+    /** Operators only, except in single player. */
+    PANEL("Panel",
+            List.of(new Move("Ban Hammer", Move.Shape.BURST, 120, 40f, 6, 1.5, 1.0, 0),
+                    new Move("Freeze", Move.Shape.CONE, 100, 2f, 12, 0, 0, 0),
+                    new Move("Fling", Move.Shape.CONE, 60, 4f, 8, 0.6, 2.6, 0),
+                    new Move("Delete", Move.Shape.BEAM, 100, 1000f, 40, 0, 0, 0)),
+            new Move("Shutdown", Move.Shape.BURST, 0, 1000f, 20, 1.0, 1.2, 0));
 
     public final String title;
     public final List<Move> moves;

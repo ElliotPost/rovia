@@ -43,7 +43,7 @@ public final class FighterState {
     }
 
     public Move useUltimate() {
-        if (blocking || meter < FULL_METER) {
+        if (blocking || meter() < FULL_METER) {
             return null;
         }
         meter = 0;
@@ -63,8 +63,9 @@ public final class FighterState {
         meter = Math.min(FULL_METER, meter + Math.round(damage * 2));
     }
 
+    /** Panel's ultimate is always ready. */
     public int meter() {
-        return meter;
+        return fighter == Fighter.PANEL ? FULL_METER : meter;
     }
 
     public int ticksLeft(int slot, long now) {

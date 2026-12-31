@@ -3,12 +3,15 @@ package dev.rovia;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.rovia.game.Battlegrounds;
 import dev.rovia.game.Fighter;
+import dev.rovia.game.Panel;
 import dev.rovia.game.TrashCans;
 import dev.rovia.net.ActionPayload;
+import dev.rovia.net.AnimationPayload;
 import dev.rovia.net.StatePayload;
 import java.util.Locale;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -35,6 +38,8 @@ public final class Rovia implements ModInitializer {
     public void onInitialize() {
         PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(StatePayload.TYPE, StatePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(AnimationPayload.TYPE, AnimationPayload.CODEC);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !Panel.isInCutscene(entity));
         ServerPlayNetworking.registerGlobalReceiver(ActionPayload.TYPE,
                 (payload, context) -> Battlegrounds.act(context.player(), payload.action()));
 
@@ -68,13 +73,19 @@ public final class Rovia implements ModInitializer {
                 Battlegrounds.sendToArena(newPlayer);
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> TrashCans.clear());
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            TrashCans.clear();
+            Panel.clear();
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> Battlegrounds.clear());
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> {
             LiteralArgumentBuilder<CommandSourceStack> join = Commands.literal("join");
             for (Fighter fighter : Fighter.values()) {
-                join.then(Commands.literal(fighter.name().toLowerCase(Locale.ROOT)).executes(context -> {
+                join.then(Commands.literal(fighter.name().toLowerCase(Locale.ROOT))
+                        .requires(source -> fighter != Fighter.PANEL || source.getPlayer() == null
+                                || Panel.mayUse(source.getPlayer()))
+                        .executes(context -> {
                     Battlegrounds.join(context.getSource().getPlayerOrException(), fighter);
                     return 1;
                 }));

@@ -9,7 +9,8 @@ server and every player need it, and PvP must be on.
 
 ## Play
 - `/rovia arena` builds a floating arena with mountains, trees and trash cans 40 blocks above you (needs operator / cheats).
-- `/rovia join <fighter>` picks breaker, arc, tempest, servo, vex or kestrel. Run it again to teleport to the arena.
+- `/rovia join <fighter>` picks breaker, arc, tempest, servo, vex, kestrel or panel.
+  Panel is the admin moveset, with cutscenes: operators only, except in a single player world. Run it again to teleport to the arena.
 - `/rovia leave` stops fighting.
 
 | Control | Action |

@@ -38,11 +38,16 @@ public final class Battlegrounds {
     public static void clear() {
         FIGHTERS.clear();
         TrashCans.clear();
+        Panel.clear();
         arenaLevel = null;
         arenaCenter = null;
     }
 
     public static void join(ServerPlayer player, Fighter fighter) {
+        if (fighter == Fighter.PANEL && !Panel.mayUse(player)) {
+            player.sendSystemMessage(Component.literal("Panel is for operators only."));
+            return;
+        }
         FIGHTERS.put(player.getUUID(), new FighterState(fighter));
         sendToArena(player);
         sync(player);
@@ -71,7 +76,7 @@ public final class Battlegrounds {
 
     public static void punch(ServerPlayer player, LivingEntity target) {
         FighterState state = FIGHTERS.get(player.getUUID());
-        if (state == null || player.distanceTo(target) > 5) {
+        if (state == null || player.distanceTo(target) > 5 || Panel.isBusy(player)) {
             return;
         }
         int step = state.punch(now);
@@ -85,6 +90,14 @@ public final class Battlegrounds {
     public static void act(ServerPlayer player, int action) {
         FighterState state = FIGHTERS.get(player.getUUID());
         if (state == null || !player.isAlive()) {
+            return;
+        }
+        // Checked on every use, so losing operator takes the moves away.
+        if (state.fighter == Fighter.PANEL && !Panel.mayUse(player)) {
+            leave(player);
+            return;
+        }
+        if (Panel.isBusy(player) && action != ActionPayload.BLOCK_OFF) {
             return;
         }
         if (action == ActionPayload.THROW) {
@@ -107,6 +120,10 @@ public final class Battlegrounds {
     }
 
     private static void perform(ServerPlayer player, FighterState state, Move move, boolean ultimate) {
+        if (state.fighter == Fighter.PANEL) {
+            Panel.perform(player, state, move);
+            return;
+        }
         ServerLevel level = (ServerLevel) player.level();
         Vec3 look = look(player);
         ParticleOptions particle = particle(state.fighter);
@@ -163,6 +180,7 @@ public final class Battlegrounds {
             case VEX -> ParticleTypes.WITCH;
             case KESTREL -> ParticleTypes.SWEEP_ATTACK;
             case BREAKER -> ParticleTypes.CLOUD;
+            case PANEL -> ParticleTypes.END_ROD;
         };
     }
 
@@ -180,7 +198,7 @@ public final class Battlegrounds {
         }
     }
 
-    private static void hit(ServerPlayer attacker, FighterState state, LivingEntity target,
+    static void hit(ServerPlayer attacker, FighterState state, LivingEntity target,
                             float damage, double knockback, double lift) {
         FighterState defender = FIGHTERS.get(target.getUUID());
         Vec3 away = target.position().subtract(attacker.position()).multiply(1, 0, 1).normalize();
@@ -237,6 +255,7 @@ public final class Battlegrounds {
 
     public static void tick(MinecraftServer server) {
         now++;
+        Panel.tick();
         TrashCans.tick(server);
         if (now % 2 == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {

@@ -3,6 +3,7 @@ package dev.rovia.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.rovia.Rovia;
 import dev.rovia.net.ActionPayload;
+import dev.rovia.net.AnimationPayload;
 import dev.rovia.net.StatePayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -31,8 +32,18 @@ public final class RoviaClient implements ClientModInitializer {
         KeyMapping block = key(category, "block", GLFW.GLFW_KEY_LEFT_ALT);
 
         ClientPlayNetworking.registerGlobalReceiver(StatePayload.TYPE, (payload, context) -> state = payload);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> state = StatePayload.NONE);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            state = StatePayload.NONE;
+            client.execute(() -> Animations.clear(client));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(AnimationPayload.TYPE,
+                (payload, context) -> Animations.start(context.client(), payload));
+        ClientTickEvents.END_CLIENT_TICK.register(Animations::tick);
+        HudElementRegistry.addLast(Rovia.id("cutscene"), (graphics, delta) -> Animations.drawCutscene(graphics));
         HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, vanilla -> (graphics, delta) -> {
+            if (Animations.cutscene() != null) {
+                return;
+            }
             if (state.fighter() < 0) {
                 vanilla.render(graphics, delta);
             } else {
@@ -45,6 +56,16 @@ public final class RoviaClient implements ClientModInitializer {
             if (client.player == null || state.fighter() < 0) {
                 slot = -1;
                 wasBlocking = false;
+                return;
+            }
+            if (Animations.cutscene() != null) {
+                // Hold still until the cutscene ends.
+                KeyMapping.releaseAll();
+                for (KeyMapping hotbar : client.options.keyHotbarSlots) {
+                    while (hotbar.consumeClick()) {}
+                }
+                while (client.options.keyAttack.consumeClick() || ultimate.consumeClick() || dash.consumeClick()) {}
+                client.player.getInventory().setSelectedSlot(Math.max(0, slot));
                 return;
             }
             useSlots(client);
