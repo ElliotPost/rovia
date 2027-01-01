@@ -35,6 +35,7 @@ public final class GamesScreen extends Screen {
         String[][] games = {{"Battlegrounds", "arena"}, {"Egg Heist", "sag"}, {"Mech Battles", "mech"},
             {"Lantern Halls", "halls"}, {"Midnight Manor", "manor"}, {"Calamity Isle", "isle"},
             {"Driftworks", "boat"}, {"Ricochet", "ricochet"}, {"Blackout Lab", "blackout"},
+            {"Ironbar Yard", "ironbar"},
             {"Lobby", "lobby"}};
         for (int i = 0; i < games.length; i++) {
             String id = games[i][1];

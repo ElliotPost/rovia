@@ -46,7 +46,8 @@ public final class HubScreen extends Screen {
         {"Calamity Isle", "isle", "Outlive the disaster"},
         {"Driftworks", "boat", "Build a raft, find gold"},
         {"Ricochet", "ricochet", "Parry the homing ball"},
-        {"Blackout Lab", "blackout", "Hack, hide, escape"}};
+        {"Blackout Lab", "blackout", "Hack, hide, escape"},
+        {"Ironbar Yard", "ironbar", "Break out, or guard"}};
 
     private final List<Button> nav = new ArrayList<>();
     private final List<Button> games = new ArrayList<>();
@@ -244,6 +245,16 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 7, 9, 5, 1, 0xFF6CFFA0);
             box(graphics, left, top, p, 7, 11, 7, 1, 0xFF6CFFA0);
             box(graphics, left, top, p, 9, 14, 3, 3, 0xFF5A606C);
+        } else if (index == 9) {
+            // Someone in orange behind bars.
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF8FB8D8, 0xFF6A6E78);
+            box(graphics, left, top, p, 0, 14, 30, 4, 0xFF50535C);
+            fighter(graphics, left, top, p, 14, 0xFFF08A2C);
+            box(graphics, left, top, p, 13, 15, 5, 3, 0xFFF08A2C);
+            for (int bar = 2; bar < 30; bar += 5) {
+                box(graphics, left, top, p, bar, 1, 1, 17, 0xFF2A2D34);
+            }
+            box(graphics, left, top, p, 0, 4, 30, 1, 0xFF2A2D34);
         } else {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF8FD6F0, 0xFF2F7FB0);
             box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);
