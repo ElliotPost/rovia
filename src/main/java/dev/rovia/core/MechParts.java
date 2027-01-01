@@ -2,9 +2,6 @@ package dev.rovia.core;
 
 /** Every part that can go on a mech. Stats that don't apply to a slot are zero. */
 public final class MechParts {
-    /** The pilot's camera and aim sit this far above the mech's eyes, to see over its shoulders. */
-    public static final double AIM_HEIGHT = 0.8;
-
     public static final int HEAD = 0;
     public static final int CORE = 1;
     public static final int LEFT_ARM = 2;
@@ -31,7 +28,7 @@ public final class MechParts {
         new Part("Piston Fist", 0, 45, 9, 10, 4.5, 0, "Fast knockback"),
         new Part("Arc Blade", 70, 40, 13, 15, 5.0, 0, "Hits hardest up close"),
         new Part("Rail Cannon", 110, 40, 10, 32, 32, 0, "Long range"),
-        new Part("Ripper Claw", 160, 50, 7, 13, 4.5, 0, "Tears arms off sooner")};
+        new Part("Ripper Claw", 160, 50, 7, 13, 4.5, 0, "Fast and vicious")};
     private static final Part[] LEG_SETS = {
         new Part("Strider Legs", 0, 90, 0, 0, 0, 0.15, "Balanced"),
         new Part("Dash Pistons", 80, 65, 0, 0, 0, 0.45, "Very fast, fragile"),
@@ -40,7 +37,7 @@ public final class MechParts {
         armour("Booster Pack", 0, 0, "Boost recharges fast"),
         armour("Ablative Plates", 100, 0, "Take 20% less damage"),
         armour("Repair Swarm", 180, 0, "Slowly repairs parts")};
-    private static final String[] PAINT_NAMES = {"Gunmetal", "Crimson", "Cobalt", "Viper", "Solar", "Violet", "Snow", "Void"};
+    private static final String[] PAINT_NAMES = {"Olive", "Crimson", "Cobalt", "Gunmetal", "Solar", "Violet", "Snow", "Void"};
 
     private static Part armour(String name, int cost, int hp, String note) {
         return new Part(name, cost, hp, 0, 0, 0, 0, note);

@@ -19,6 +19,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.util.Mth;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -57,6 +60,45 @@ public final class Disasters {
 
     private enum Phase { CALM, WARNING, STRIKING }
 
+    /** A look for the island, with its own landmark. */
+    private enum Isle {
+        MEADOW("Meadow Village", Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.SAND, Blocks.STONE_BRICKS, Blocks.BRICKS,
+                Blocks.OAK_PLANKS, Blocks.OAK_LOG, Blocks.OAK_LEAVES),
+        DESERT("Sunbaked Outpost", Blocks.SAND, Blocks.SANDSTONE, Blocks.SAND, Blocks.CUT_SANDSTONE,
+                Blocks.TERRACOTTA, Blocks.ACACIA_PLANKS, Blocks.ACACIA_LOG, Blocks.ACACIA_LEAVES),
+        FROST("Frozen Harbour", Blocks.SNOW_BLOCK, Blocks.DIRT, Blocks.GRAVEL, Blocks.PACKED_ICE,
+                Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_LOG, Blocks.SPRUCE_LEAVES),
+        JUNGLE("Wild Canopy", Blocks.MOSS_BLOCK, Blocks.DIRT, Blocks.SAND, Blocks.MOSSY_STONE_BRICKS,
+                Blocks.BAMBOO_PLANKS, Blocks.JUNGLE_PLANKS, Blocks.JUNGLE_LOG, Blocks.JUNGLE_LEAVES);
+
+        final String title;
+        final Block top;
+        final Block soil;
+        final Block shore;
+        final Block tower;
+        final Block walls;
+        final Block planks;
+        final Block log;
+        final Block leaves;
+
+        Isle(String title, Block top, Block soil, Block shore, Block tower, Block walls, Block planks, Block log,
+                Block leaves) {
+            this.title = title;
+            this.top = top;
+            this.soil = soil;
+            this.shore = shore;
+            this.tower = tower;
+            this.walls = walls;
+            this.planks = planks;
+            this.log = log;
+            this.leaves = leaves;
+        }
+    }
+
+    private static final int MAX_FLYING = 180;
+    private static final List<FallingBlockEntity> FLYING = new ArrayList<>();
+    private static Isle isle = Isle.MEADOW;
+
     private static final class Survivor {
         float health = 100;
         boolean alive;
@@ -89,8 +131,7 @@ public final class Disasters {
 
     static void join(ServerPlayer player, ServerLevel level) {
         if (PLAYERS.isEmpty()) {
-            builder = new Builder(level, CENTER);
-            build(builder);
+            newIsland(level);
             phase = Phase.CALM;
             phaseEnds = now + 200;
         }
@@ -104,13 +145,14 @@ public final class Disasters {
         } else {
             toWatch(player, level);
         }
-        player.sendSystemMessage(Component.literal("Calamity Isle. Something bad is coming every round. Survive it."));
+        player.sendSystemMessage(Component.literal("Calamity Isle: " + isle.title
+                + ". Something bad is coming every round. Survive it."));
     }
 
     static void sendToShore(ServerPlayer player, ServerLevel level) {
-        Games.teleport(player, level, CENTER.getX() + 0.5 + RANDOM.nextInt(5) - 2, CENTER.getY() + 1,
-                CENTER.getZ() + 17.5);
-        player.setYRot(180);
+        BlockPos shore = builder.at(RANDOM.nextInt(5) - 2, 1, 17);
+        player.teleportTo(level, shore.getX() + 0.5, shore.getY(), shore.getZ() + 0.5, Set.of(),
+                Mth.wrapDegrees(180 + 90f * builder.turns()), 0f, false);
     }
 
     private static void toWatch(ServerPlayer player, ServerLevel level) {
@@ -138,6 +180,18 @@ public final class Disasters {
         FUNNEL.forEach(Entity::discard);
         FUNNEL.clear();
         WAVE.clear();
+        FLYING.forEach(Entity::discard);
+        FLYING.clear();
+    }
+
+    /** Rebuilds with a different look from last time, turned a random way round. */
+    private static void newIsland(ServerLevel level) {
+        Isle last = isle;
+        while (isle == last) {
+            isle = Isle.values()[RANDOM.nextInt(Isle.values().length)];
+        }
+        builder = new Builder(level, CENTER, RANDOM.nextInt(4));
+        build(builder);
     }
 
     // ---- the island, rebuilt whole before every round ----
@@ -155,7 +209,7 @@ public final class Disasters {
                 for (int y = -7; y <= TOP; y++) {
                     Block block = edge ? Blocks.BARRIER
                             : y == -7 ? Blocks.STONE
-                            : y <= ground ? (y == 0 ? Blocks.GRASS_BLOCK : ground < 0 ? Blocks.SAND : Blocks.DIRT)
+                            : y <= ground ? (y == 0 ? isle.top : ground < 0 ? isle.shore : isle.soil)
                             : y <= -2 ? Blocks.WATER : Blocks.AIR;
                     b.set(x, y, z, block);
                 }
@@ -172,14 +226,14 @@ public final class Disasters {
             }
         }
         // Lookout tower with a stair winding round it.
-        b.fill(-12, 1, -12, -10, 12, -10, Blocks.STONE_BRICKS);
+        b.fill(-12, 1, -12, -10, 12, -10, isle.tower);
         int[][] ring = {{-13, -13}, {-12, -13}, {-11, -13}, {-10, -13}, {-9, -13}, {-9, -12}, {-9, -11}, {-9, -10},
             {-9, -9}, {-10, -9}, {-11, -9}, {-12, -9}, {-13, -9}, {-13, -10}, {-13, -11}, {-13, -12}};
         for (int step = 0; step < 24; step++) {
             int[] at = ring[step % ring.length];
-            b.set(at[0], 1 + step / 2, at[1], step % 2 == 0 ? Blocks.STONE_BRICK_SLAB : Blocks.STONE_BRICKS);
+            b.set(at[0], 1 + step / 2, at[1], step % 2 == 0 ? Blocks.STONE_BRICK_SLAB : isle.tower);
         }
-        b.fill(-14, 13, -14, -8, 13, -8, Blocks.SPRUCE_PLANKS);
+        b.fill(-14, 13, -14, -8, 13, -8, isle.planks);
         b.fill(-13, 13, -12, -13, 13, -11, Blocks.AIR);
         // A two storey house with a stair to the roof.
         for (int y = 1; y <= 8; y++) {
@@ -189,15 +243,15 @@ public final class Disasters {
                     boolean door = z == -4 && x >= 8 && x <= 10 && y <= 3;
                     boolean window = wall && (y == 2 || y == 6) && (x + z) % 3 == 0;
                     if (y == 4 || y == 8) {
-                        b.set(x, y, z, x <= 7 && z <= -10 && y == 4 ? Blocks.AIR : Blocks.OAK_PLANKS);
+                        b.set(x, y, z, x <= 7 && z <= -10 && y == 4 ? Blocks.AIR : isle.planks);
                     } else if (wall) {
-                        b.set(x, y, z, door ? Blocks.AIR : window ? Blocks.GLASS : Blocks.BRICKS);
+                        b.set(x, y, z, door ? Blocks.AIR : window ? Blocks.GLASS : isle.walls);
                     }
                 }
             }
         }
         for (int i = 0; i < 4; i++) {
-            b.fill(6 + (i > 2 ? 1 : 0), 1, -8 - i, 7 + (i > 2 ? 1 : 0), 1 + i, -8 - i, Blocks.OAK_PLANKS);
+            b.fill(6 + (i > 2 ? 1 : 0), 1, -8 - i, 7 + (i > 2 ? 1 : 0), 1 + i, -8 - i, isle.planks);
         }
         // Outside steps from the ground to the roof.
         for (int i = 0; i < 8; i++) {
@@ -208,23 +262,63 @@ public final class Disasters {
         b.fill(-13, 1, 5, -8, 3, 10, Blocks.AIR);
         b.fill(-7, 1, 7, -7, 2, 8, Blocks.AIR);
         b.fill(-12, 4, 7, -11, 4, 8, Blocks.SEA_LANTERN);
-        // A rocky hill.
-        for (int y = 1; y <= 7; y++) {
-            int r = 8 - y;
-            for (int x = -r; x <= r; x++) {
-                for (int z = -r; z <= r; z++) {
-                    if (x * x + z * z <= r * r) {
-                        b.set(9 + x, y, 8 + z, y > 5 ? Blocks.ANDESITE : Blocks.STONE);
+        landmark(b);
+        for (int[] tree : new int[][] {{-3, -14}, {2, 12}, {15, 1}, {-16, -2}}) {
+            int tall = isle == Isle.JUNGLE ? 7 : isle == Isle.DESERT ? 3 : 4;
+            b.fill(tree[0], 1, tree[1], tree[0], tall, tree[1], isle.log);
+            b.fill(tree[0] - 2, tall, tree[1] - 2, tree[0] + 2, tall + 1, tree[1] + 2, isle.leaves);
+            b.fill(tree[0] - 1, tall + 2, tree[1] - 1, tree[0] + 1, tall + 2, tree[1] + 1, isle.leaves);
+        }
+        b.set(0, 1, 0, Blocks.LANTERN);
+    }
+
+    /** The high ground on the south east corner, which differs from isle to isle. */
+    private static void landmark(Builder b) {
+        switch (isle) {
+            case MEADOW -> {
+                for (int y = 1; y <= 7; y++) {
+                    int r = 8 - y;
+                    for (int x = -r; x <= r; x++) {
+                        for (int z = -r; z <= r; z++) {
+                            if (x * x + z * z <= r * r) {
+                                b.set(9 + x, y, 8 + z, y > 5 ? Blocks.ANDESITE : Blocks.STONE);
+                            }
+                        }
                     }
                 }
             }
+            case DESERT -> {
+                // A stepped pyramid.
+                for (int y = 1; y <= 7; y++) {
+                    int r = 7 - y;
+                    b.fill(8 - r, y, 7 - r, 8 + r, y, 7 + r, y % 3 == 0 ? Blocks.ORANGE_TERRACOTTA : Blocks.SANDSTONE);
+                }
+            }
+            case FROST -> {
+                // A beached ship with a mast to climb to.
+                for (int x = 3; x <= 15; x++) {
+                    int half = x < 5 || x > 13 ? 1 : 3;
+                    b.fill(x, 1, 8 - half, x, 3, 8 + half, Blocks.SPRUCE_PLANKS);
+                    b.fill(x, 4, 8 - half, x, 4, 8 - half, Blocks.SPRUCE_FENCE);
+                    b.fill(x, 4, 8 + half, x, 4, 8 + half, Blocks.SPRUCE_FENCE);
+                }
+                for (int step = 1; step <= 3; step++) {
+                    b.fill(6 + step, step, 12, 6 + step, step, 13, Blocks.SPRUCE_PLANKS);
+                }
+                b.fill(10, 4, 8, 10, 12, 8, Blocks.SPRUCE_LOG);
+                b.fill(8, 7, 8, 12, 10, 8, Blocks.WHITE_WOOL);
+            }
+            case JUNGLE -> {
+                // A platform in the trees, reached by a ramp of logs.
+                for (int[] post : new int[][] {{6, 5}, {12, 5}, {6, 11}, {12, 11}}) {
+                    b.fill(post[0], 1, post[1], post[0], 7, post[1], Blocks.JUNGLE_LOG);
+                }
+                b.fill(6, 7, 5, 12, 7, 11, Blocks.JUNGLE_PLANKS);
+                for (int step = 1; step <= 7; step++) {
+                    b.fill(13, step, 13 - step, 13, step, 13 - step, Blocks.JUNGLE_PLANKS);
+                }
+            }
         }
-        for (int[] tree : new int[][] {{-3, -14}, {2, 12}, {15, 1}, {-16, -2}}) {
-            b.fill(tree[0], 1, tree[1], tree[0], 4, tree[1], Blocks.OAK_LOG);
-            b.fill(tree[0] - 2, 4, tree[1] - 2, tree[0] + 2, 5, tree[1] + 2, Blocks.OAK_LEAVES);
-            b.fill(tree[0] - 1, 6, tree[1] - 1, tree[0] + 1, 6, tree[1] + 1, Blocks.OAK_LEAVES);
-        }
-        b.set(0, 1, 0, Blocks.LANTERN);
     }
 
     // ---- rounds ----
@@ -291,7 +385,8 @@ public final class Disasters {
 
     private static void finish(ServerLevel level, List<ServerPlayer> players) {
         calm();
-        build(builder);
+        newIsland(level);
+        players.forEach(p -> p.sendSystemMessage(Component.literal("New island: " + isle.title)));
         for (ServerPlayer player : players) {
             Survivor survivor = PLAYERS.get(player.getUUID());
             SaveData.PlayerData data = SaveData.of(player.getUUID());
@@ -516,9 +611,11 @@ public final class Disasters {
             for (int y = -1; y <= 6 + pass * 2; y++) {
                 BlockPos pos = CENTER.offset(x, y, z);
                 BlockState state = level.getBlockState(pos);
-                if (state.is(Blocks.GLASS) || state.is(Blocks.OAK_LEAVES) && RANDOM.nextBoolean()) {
-                    builder.set(x, y, z, Blocks.AIR);
-                    state = Blocks.AIR.defaultBlockState();
+                // The wave carries off glass, and much of the leaves and timber.
+                if (state.is(Blocks.GLASS) || state.is(BlockTags.LEAVES) && RANDOM.nextBoolean()
+                        || state.is(BlockTags.PLANKS) && RANDOM.nextInt(4) == 0) {
+                    fling(level, pos, scatter(0.2, 0.5).add(0.6, 0, 0));
+                    state = level.getBlockState(pos);
                 }
                 if (state.isAir()) {
                     builder.set(x, y, z, Blocks.WATER);
@@ -550,12 +647,43 @@ public final class Disasters {
         return surface(level, feet) > feet.getY() + 1;
     }
 
-    /** Knocks out blocks above the ground around a point; the island itself stays. */
+    /** Tears a block loose. It flies as a falling block and is a block again where it lands. */
+    private static void fling(ServerLevel level, BlockPos pos, Vec3 velocity) {
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || !state.getFluidState().isEmpty() || state.is(Blocks.BARRIER)) {
+            return;
+        }
+        FLYING.removeIf(Entity::isRemoved);
+        if (FLYING.size() >= MAX_FLYING) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            return;
+        }
+        FallingBlockEntity block = FallingBlockEntity.fall(level, pos, state);
+        // Landing somewhere it can't sit must not leave an item behind.
+        block.dropItem = false;
+        block.setDeltaMovement(velocity);
+        block.hurtMarked = true;
+        FLYING.add(block);
+    }
+
+    private static Vec3 scatter(double sideways, double up) {
+        return new Vec3((RANDOM.nextDouble() - 0.5) * sideways * 2, up * (0.6 + RANDOM.nextDouble() * 0.8),
+                (RANDOM.nextDouble() - 0.5) * sideways * 2);
+    }
+
+    /** Throws out the blocks above the ground around a point; the island itself stays. */
     private static void crater(ServerLevel level, BlockPos at, int radius) {
         for (BlockPos pos : BlockPos.betweenClosed(at.offset(-radius, -radius, -radius), at.offset(radius, radius, radius))) {
             if (pos.getY() > CENTER.getY() && pos.getY() <= CENTER.getY() + TOP && pos.distSqr(at) <= radius * radius + 1
                     && !level.getBlockState(pos).is(Blocks.BARRIER)) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                Vec3 out = Vec3.atCenterOf(pos).subtract(Vec3.atCenterOf(at));
+                Vec3 push = switch (kind) {
+                    // The funnel whirls them round and up.
+                    case TORNADO -> new Vec3(-out.z, 0, out.x).normalize().scale(0.5).add(scatter(0.2, 0.9));
+                    case METEORS -> out.normalize().scale(0.45).add(scatter(0.15, 0.6));
+                    default -> scatter(0.25, 0.35);
+                };
+                fling(level, pos.immutable(), push);
             }
         }
     }
@@ -577,8 +705,8 @@ public final class Disasters {
         BlockPos column = CENTER.offset(RANDOM.nextInt(37) - 18, 0, RANDOM.nextInt(37) - 18);
         BlockPos top = column.atY(surface(level, column));
         BlockState state = level.getBlockState(top);
-        if (top.getY() > CENTER.getY() && (state.is(Blocks.OAK_LEAVES) || state.is(Blocks.OAK_PLANKS)
-                || state.is(Blocks.SPRUCE_PLANKS) || state.is(Blocks.GLASS))) {
+        if (top.getY() > CENTER.getY() && (state.is(BlockTags.LEAVES) || state.is(BlockTags.PLANKS)
+                || state.is(Blocks.GLASS))) {
             level.setBlock(top, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
     }

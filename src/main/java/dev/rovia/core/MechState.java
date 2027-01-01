@@ -10,6 +10,9 @@ public final class MechState {
 
     private final int[] loadout;
     private final float[] hp = new float[5];
+    /** Yanks each arm has taken: left, right. The third tears it off. */
+    private final int[] yanks = new int[2];
+    public static final int YANKS_TO_BREAK = 3;
 
     public MechState(int[] loadout) {
         this.loadout = loadout.clone();
@@ -20,6 +23,8 @@ public final class MechState {
         for (int part = 0; part < hp.length; part++) {
             hp[part] = max(part);
         }
+        yanks[0] = 0;
+        yanks[1] = 0;
     }
 
     public int[] loadout() {
@@ -76,21 +81,24 @@ public final class MechState {
         return new Damage(part, Result.HIT);
     }
 
+    public int yanks(int arm) {
+        return yanks[arm == LEFT_ARM ? 0 : 1];
+    }
+
     /**
-     * Grabs an arm and pulls. A weakened arm comes off; a healthy one is only strained.
+     * Grabs an arm and pulls: the one already loosest. The third yank on an arm tears it off.
      * Returns null when there are no arms left to grab.
      */
-    public Damage rip(boolean claw) {
+    public Damage rip() {
         int arm = !has(LEFT_ARM) ? RIGHT_ARM : !has(RIGHT_ARM) ? LEFT_ARM
-                : fraction(LEFT_ARM) <= fraction(RIGHT_ARM) ? LEFT_ARM : RIGHT_ARM;
+                : yanks(LEFT_ARM) >= yanks(RIGHT_ARM) ? LEFT_ARM : RIGHT_ARM;
         if (!has(arm)) {
             return null;
         }
-        if (fraction(arm) <= (claw ? 0.8f : 0.55f)) {
+        if (++yanks[arm == LEFT_ARM ? 0 : 1] >= YANKS_TO_BREAK) {
             hp[arm] = 0;
             return new Damage(arm, Result.ARM_LOST);
         }
-        hp[arm] = Math.max(1, hp[arm] - max(arm) * 0.3f);
         return new Damage(arm, Result.HIT);
     }
 
@@ -113,6 +121,8 @@ public final class MechState {
             int level = f <= 0 ? 3 : f < 0.35f ? 2 : f < 0.7f ? 1 : 0;
             bits |= level << (part * 2);
         }
+        // Above those, two bits each for how often the left and right arm have been yanked.
+        bits |= Math.min(3, yanks[0]) << 10 | Math.min(3, yanks[1]) << 12;
         return bits;
     }
 }

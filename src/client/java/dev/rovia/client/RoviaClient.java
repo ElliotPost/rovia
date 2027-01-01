@@ -2,6 +2,7 @@ package dev.rovia.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.rovia.Rovia;
+import java.util.List;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionResult;
@@ -77,6 +78,15 @@ public final class RoviaClient implements ClientModInitializer {
                 FighterHotbar.render(graphics, state, Math.max(0, slot));
             }
         });
+
+        for (var bar : List.of(VanillaHudElements.HEALTH_BAR, VanillaHudElements.FOOD_BAR,
+                VanillaHudElements.ARMOR_BAR, VanillaHudElements.INFO_BAR, VanillaHudElements.EXPERIENCE_LEVEL)) {
+            HudElementRegistry.replaceElement(bar, vanilla -> (graphics, delta) -> {
+                if (!MechClient.piloting()) {
+                    vanilla.render(graphics, delta);
+                }
+            });
+        }
 
         // Start of tick: ahead of vanilla's own key handling, so these clicks can be taken over.
         ClientTickEvents.START_CLIENT_TICK.register(client -> {

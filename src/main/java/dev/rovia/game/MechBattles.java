@@ -49,8 +49,10 @@ import net.minecraft.world.phys.Vec3;
  * or torn off. Pilots fight each other, and drones keep a lone pilot busy.
  */
 public final class MechBattles {
-    private static final int DRONES = 2;
-    private static final int RIP_COOLDOWN = 60;
+    private static final int DRONES = 3;
+    /** Drones leave a freshly arrived or rebuilt pilot alone this long. */
+    private static final int GRACE = 120;
+    private static final int RIP_COOLDOWN = 20;
     private static final Random RANDOM = new Random();
 
     /** A pilot or a drone. */
@@ -59,6 +61,7 @@ public final class MechBattles {
         MechState state;
         final long[] readyAt = new long[4];
         long respawnAt;
+        long safeUntil;
         int sentBits = -1;
     }
 
@@ -88,6 +91,7 @@ public final class MechBattles {
         Mech mech = new Mech();
         mech.body = player;
         mech.state = new MechState(data.mech);
+        mech.safeUntil = now + GRACE;
         PILOTS.put(player.getUUID(), mech);
         fit(mech);
         sendHangar(player, false);
@@ -98,8 +102,8 @@ public final class MechBattles {
             }
         }
         broadcast(mech);
-        player.sendSystemMessage(Component.literal("Mech online. Left and right click use your arms, G grabs and"
-                + " rips an arm, R boosts, H opens the hangar. Weaken an arm before you pull it off."));
+        player.sendSystemMessage(Component.literal("Mech online. Left click swings your right arm, right click your"
+                + " left. G yanks an enemy arm: three yanks tear it off. R boosts, H opens the hangar."));
     }
 
     static void leave(ServerPlayer player) {
@@ -197,7 +201,9 @@ public final class MechBattles {
         fit(mech);
         broadcast(mech);
         if (damaged) {
-            Games.teleport(player, (ServerLevel) player.level(), spawnPoint().x, spawnPoint().y, spawnPoint().z);
+            ServerLevel level = (ServerLevel) player.level();
+            Vec3 spawn = spawnPoint(level);
+            Games.teleport(player, level, spawn.x, spawn.y, spawn.z);
         }
         sendHangar(player, false);
         SaveData.save();
@@ -230,7 +236,7 @@ public final class MechBattles {
         boolean cannon = weapon.range() > 10;
 
         // The ray starts where the camera looks from, so it lands where the crosshair is.
-        Vec3 eye = body.getEyePosition().add(0, AIM_HEIGHT, 0);
+        Vec3 eye = body.getEyePosition();
         Vec3 end = eye.add(body.getLookAngle().scale(weapon.range()));
         if (cannon) {
             end = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, body))
@@ -289,8 +295,6 @@ public final class MechBattles {
     }
 
     private static void rip(Mech attacker) {
-        boolean leftClaw = attacker.state.has(MechParts.LEFT_ARM) && attacker.state.loadout()[MechParts.LEFT_ARM] == 3;
-        boolean rightClaw = attacker.state.has(MechParts.RIGHT_ARM) && attacker.state.loadout()[MechParts.RIGHT_ARM] == 3;
         boolean anyArm = attacker.state.has(MechParts.LEFT_ARM) || attacker.state.has(MechParts.RIGHT_ARM);
         if (!anyArm || now < attacker.readyAt[RIP]) {
             return;
@@ -309,18 +313,24 @@ public final class MechBattles {
         if (victim == null) {
             return;
         }
-        MechState.Damage damage = victim.state.rip(leftClaw || rightClaw);
+        MechState.Damage damage = victim.state.rip();
         if (damage == null) {
             message(attacker, "No arms left to grab");
             return;
         }
         attacker.readyAt[RIP] = now + RIP_COOLDOWN;
-        sound(victim.body, SoundEvents.ANVIL_BREAK, 0.7f);
+        sound(victim.body, SoundEvents.ANVIL_LAND, 1.6f);
+        Vec3 shoulder = victim.body.position().add(0, victim.body.getBbHeight() * 0.65, 0);
+        ((ServerLevel) victim.body.level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, shoulder.x, shoulder.y,
+                shoulder.z, 25, 0.5, 0.3, 0.5, 0.3);
         if (damage.result() != MechState.Result.ARM_LOST) {
-            message(attacker, "The arm held. Damage it more!");
-            push(victim.body, look(attacker.body).scale(-0.5).add(0, 0.2, 0));
+            int count = victim.state.yanks(damage.part());
+            message(attacker, "YANK " + count + "/" + MechState.YANKS_TO_BREAK);
+            message(victim, "Your arm is being pulled off! " + count + "/" + MechState.YANKS_TO_BREAK);
+            // Both machines lurch towards each other.
+            push(victim.body, look(attacker.body).scale(-0.35).add(0, 0.15, 0));
         }
-        apply(attacker, victim, damage, victim.body.position().add(0, victim.body.getBbHeight() * 0.6, 0));
+        apply(attacker, victim, damage, shoulder);
     }
 
     private static void apply(Mech attacker, Mech victim, MechState.Damage damage, Vec3 at) {
@@ -391,10 +401,19 @@ public final class MechBattles {
         }
     }
 
-    private static Vec3 spawnPoint() {
-        double angle = RANDOM.nextDouble() * Math.PI * 2;
+    /** Somewhere on the ring round the middle with room for a mech to stand. */
+    private static Vec3 spawnPoint(ServerLevel level) {
         BlockPos c = Games.MECH_CENTER;
-        return new Vec3(c.getX() + 0.5 + Math.cos(angle) * 14, c.getY() + 1, c.getZ() + 0.5 + Math.sin(angle) * 14);
+        for (int tries = 0; tries < 40; tries++) {
+            double angle = RANDOM.nextDouble() * Math.PI * 2;
+            Vec3 spot = new Vec3(c.getX() + 0.5 + Math.cos(angle) * 25, c.getY() + 1,
+                    c.getZ() + 0.5 + Math.sin(angle) * 25);
+            if (level.noCollision(new AABB(spot.x - 1.5, spot.y, spot.z - 1.5, spot.x + 1.5, spot.y + 4,
+                    spot.z + 1.5))) {
+                return spot;
+            }
+        }
+        return new Vec3(c.getX() + 0.5, c.getY() + 1, c.getZ() - 13.5);
     }
 
     private static void spawnDrone(ServerLevel level) {
@@ -402,7 +421,7 @@ public final class MechBattles {
         ((MannequinInvoker) body).rovia$setHideDescription(true);
         body.setCustomName(Component.literal("Drone"));
         body.setCustomNameVisible(true);
-        body.setPos(spawnPoint());
+        body.setPos(spawnPoint(level));
         Props.adopt(level, body);
         Mech drone = new Mech();
         drone.body = body;
@@ -426,7 +445,7 @@ public final class MechBattles {
         LivingEntity body = drone.body;
         Mech target = null;
         for (Mech pilot : PILOTS.values()) {
-            if (pilot.respawnAt == 0 && pilot.body.level() == body.level()
+            if (pilot.respawnAt == 0 && now >= pilot.safeUntil && pilot.body.level() == body.level()
                     && (target == null || body.distanceTo(pilot.body) < body.distanceTo(target.body))) {
                 target = pilot;
             }
@@ -449,12 +468,16 @@ public final class MechBattles {
         Vec3 move = new Vec3(velocity.x * 0.7 + walk.x, vy, velocity.z * 0.7 + walk.z);
         body.setDeltaMovement(move);
         body.move(MoverType.SELF, move);
-        if (target != null && to.length() < 3.8 && now % 24 == 0) {
-            int arm = now % 48 == 0 ? MechParts.LEFT_ARM : MechParts.RIGHT_ARM;
+        // Drones grab for arms too, slowly enough to be punished for it.
+        if (target != null && to.length() < 3.5 && now % 100 == 60 && RANDOM.nextInt(3) == 0) {
+            rip(drone);
+        }
+        if (target != null && to.length() < 3.8 && now % 36 == 0) {
+            int arm = now % 72 == 0 ? MechParts.LEFT_ARM : MechParts.RIGHT_ARM;
             // Each swing picks a spot between the knees and the head.
             Vec3 spot = target.body.position()
                     .add(0, target.body.getBbHeight() * (0.2 + RANDOM.nextDouble() * 0.75), 0)
-                    .subtract(body.getEyePosition().add(0, AIM_HEIGHT, 0));
+                    .subtract(body.getEyePosition());
             body.setXRot((float) -Math.toDegrees(Math.atan2(spot.y, spot.horizontalDistance())));
             strike(drone, arm == MechParts.LEFT_ARM ? LEFT : RIGHT, arm);
         }
@@ -493,9 +516,10 @@ public final class MechBattles {
         for (Mech mech : all()) {
             if (mech.respawnAt != 0 && now >= mech.respawnAt && mech.body instanceof ServerPlayer player) {
                 mech.respawnAt = 0;
+                mech.safeUntil = now + GRACE;
                 mech.state.repair();
                 fit(mech);
-                Vec3 spawn = spawnPoint();
+                Vec3 spawn = spawnPoint(level);
                 Games.teleport(player, level, spawn.x, spawn.y, spawn.z);
                 broadcast(mech);
             }

@@ -49,7 +49,7 @@ public final class SaveData {
     private static final class Data {
         /** The arena map was redesigned; older worlds get the new one at a new spot. */
         boolean cityBuilt;
-        boolean foundryBuilt;
+        boolean bigFoundryBuilt;
         boolean heistBuilt;
         /** Worlds made with the mod start their players in the lobby. */
         boolean lobbyWorld;
@@ -127,11 +127,11 @@ public final class SaveData {
     }
 
     public static boolean foundryBuilt() {
-        return data.foundryBuilt;
+        return data.bigFoundryBuilt;
     }
 
     public static void setFoundryBuilt() {
-        data.foundryBuilt = true;
+        data.bigFoundryBuilt = true;
         save();
     }
 

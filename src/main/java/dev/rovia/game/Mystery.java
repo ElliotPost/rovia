@@ -45,6 +45,40 @@ public final class Mystery {
 
     private enum Phase { WAITING, PLAYING, ENDED }
 
+    /** What the house is tonight. */
+    private enum Theme {
+        MANOR("The Old Manor", Blocks.SPRUCE_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.OAK_PLANKS,
+                Blocks.POLISHED_BLACKSTONE, Blocks.QUARTZ_BLOCK, Blocks.MANGROVE_PLANKS, Blocks.DARK_OAK_PLANKS),
+        MUSEUM("The Night Museum", Blocks.SMOOTH_STONE, Blocks.POLISHED_ANDESITE, Blocks.POLISHED_DIORITE,
+                Blocks.POLISHED_DEEPSLATE, Blocks.SMOOTH_QUARTZ, Blocks.QUARTZ_BRICKS, Blocks.STONE_BRICKS),
+        LODGE("The Winter Lodge", Blocks.SPRUCE_PLANKS, Blocks.BIRCH_PLANKS, Blocks.SPRUCE_PLANKS,
+                Blocks.PACKED_ICE, Blocks.SNOW_BLOCK, Blocks.STRIPPED_SPRUCE_WOOD, Blocks.COBBLESTONE),
+        LINER("The Drifting Liner", Blocks.BIRCH_PLANKS, Blocks.OAK_PLANKS, Blocks.BIRCH_PLANKS,
+                Blocks.RED_TERRACOTTA, Blocks.SMOOTH_SANDSTONE, Blocks.WHITE_CONCRETE, Blocks.BLUE_TERRACOTTA);
+
+        final String title;
+        final Block west;
+        final Block east;
+        final Block middle;
+        final Block dark;
+        final Block light;
+        final Block walls;
+        final Block base;
+
+        Theme(String title, Block west, Block east, Block middle, Block dark, Block light, Block walls, Block base) {
+            this.title = title;
+            this.west = west;
+            this.east = east;
+            this.middle = middle;
+            this.dark = dark;
+            this.light = light;
+            this.walls = walls;
+            this.base = base;
+        }
+    }
+
+    private static Theme theme = Theme.MANOR;
+
     private static final class Actor {
         UUID player;
         Mannequin body;
@@ -142,21 +176,35 @@ public final class Mystery {
 
     // ---- map ----
 
+    /** A new theme, a new spread of open walls and new furniture every time. */
     private static void build(Builder b) {
+        Theme last = theme;
+        while (theme == last) {
+            theme = Theme.values()[RANDOM.nextInt(Theme.values().length)];
+        }
+        // Some stretches of inner wall are knocked through: x wall or z wall, which line, which third.
+        boolean[][][] open = new boolean[2][2][3];
+        for (boolean[][] axis : open) {
+            for (boolean[] line : axis) {
+                for (int i = 0; i < line.length; i++) {
+                    line[i] = RANDOM.nextInt(4) == 0;
+                }
+            }
+        }
         for (int x = -24; x <= 24; x++) {
             for (int z = -24; z <= 24; z++) {
                 boolean inside = Math.abs(x) <= 20 && Math.abs(z) <= 20;
                 boolean wall = Math.abs(x) == 21 && Math.abs(z) <= 21 || Math.abs(z) == 21 && Math.abs(x) <= 21;
                 if (inside) {
+                    b.fill(x, 1, z, x, 8, z, Blocks.AIR);
                     boolean hall = Math.abs(x) < 7 && Math.abs(z) < 7;
-                    b.set(x, 0, z, hall ? ((x + z & 1) == 0 ? Blocks.POLISHED_BLACKSTONE : Blocks.QUARTZ_BLOCK)
-                            : x < -7 ? Blocks.SPRUCE_PLANKS : x > 7 ? Blocks.DARK_OAK_PLANKS : Blocks.OAK_PLANKS);
+                    b.set(x, 0, z, hall ? ((x + z & 1) == 0 ? theme.dark : theme.light)
+                            : x < -7 ? theme.west : x > 7 ? theme.east : theme.middle);
                 } else {
                     b.set(x, 0, z, Blocks.STONE_BRICKS);
                 }
                 // The gallery: a glass walk above the walls, railed so nobody drops in.
-                boolean walk = !inside && Math.abs(x) <= 24 && Math.abs(z) <= 24;
-                if (walk) {
+                if (!inside) {
                     b.set(x, 9, z, Blocks.TINTED_GLASS);
                     if (Math.abs(x) == 24 || Math.abs(z) == 24 || Math.abs(x) == 21 && Math.abs(z) <= 21
                             || Math.abs(z) == 21 && Math.abs(x) <= 21) {
@@ -168,13 +216,16 @@ public final class Mystery {
                 // A doorway three wide in the middle of every stretch of inner wall.
                 boolean doorway = Math.abs(x) == 7 && (Math.abs(z) <= 1 || Math.abs(Math.abs(z) - 14) <= 1)
                         || Math.abs(z) == 7 && (Math.abs(x) <= 1 || Math.abs(Math.abs(x) - 14) <= 1);
-                if (wall || inner) {
+                boolean knocked = inner && (Math.abs(x) == 7 && Math.abs(z) != 7
+                        && open[0][x < 0 ? 0 : 1][z < -7 ? 0 : z > 7 ? 2 : 1]
+                        || Math.abs(z) == 7 && Math.abs(x) != 7 && open[1][z < 0 ? 0 : 1][x < -7 ? 0 : x > 7 ? 2 : 1]);
+                if (wall || inner && !knocked) {
                     for (int y = 1; y <= 5; y++) {
                         b.set(x, y, z, doorway && y <= 3 ? Blocks.AIR
-                                : y == 1 ? Blocks.DARK_OAK_PLANKS
+                                : y == 1 ? theme.base
                                 : y == 5 ? Blocks.STRIPPED_DARK_OAK_LOG
                                 : wall && (x + z) % 7 == 0 && y >= 2 && y <= 3 ? Blocks.TINTED_GLASS
-                                : Blocks.MANGROVE_PLANKS);
+                                : theme.walls);
                     }
                 }
                 if (inside && !inner && (Math.abs(x) == 8 || Math.abs(x) == 20) && (Math.abs(z) == 8 || Math.abs(z) == 20)) {
@@ -183,41 +234,84 @@ public final class Mystery {
                 }
             }
         }
-        // Great hall: a fireplace of soul fire and corner pillars.
         for (int x = -5; x <= 5; x += 10) {
             for (int z = -5; z <= 5; z += 10) {
-                b.fill(x, 1, z, x, 4, z, Blocks.QUARTZ_PILLAR);
+                b.fill(x, 1, z, x, 4, z, theme == Theme.LODGE ? Blocks.SPRUCE_LOG : Blocks.QUARTZ_PILLAR);
                 b.set(x, 5, z, Blocks.SHROOMLIGHT);
             }
         }
-        b.fill(-3, 1, -6, -3, 2, -6, Blocks.BRICKS);
-        b.fill(3, 1, -6, 3, 2, -6, Blocks.BRICKS);
-        b.set(-4, 1, -6, Blocks.SOUL_LANTERN);
-        b.set(4, 1, -6, Blocks.SOUL_LANTERN);
+        centrepiece(b);
         // Furniture stays in the corners, leaving clear lines from each door to each middle.
         for (int cx = -14; cx <= 14; cx += 14) {
             for (int cz = -14; cz <= 14; cz += 14) {
                 if (cx == 0 && cz == 0) {
                     continue;
                 }
+                int style = RANDOM.nextInt(5);
                 for (int sx = -1; sx <= 1; sx += 2) {
                     for (int sz = -1; sz <= 1; sz += 2) {
-                        int x = cx + sx * 4;
-                        int z = cz + sz * 4;
-                        if (cx < 0) {
-                            b.fill(x, 1, z, x + sx, 3, z, Blocks.BOOKSHELF);
-                        } else if (cx > 0) {
-                            b.set(x, 1, z, Blocks.BARREL);
-                            b.set(x + sx, 1, z, Blocks.SMOKER);
-                        } else {
-                            b.set(x, 1, z, Blocks.DARK_OAK_SLAB);
-                            b.set(x + sx, 1, z, Blocks.DARK_OAK_STAIRS);
-                            b.set(x, 2, z, Blocks.CANDLE);
-                        }
+                        furnish(b, style, cx + sx * 4, cz + sz * 4, sx);
                     }
                 }
                 b.set(cx, 0, cz, Blocks.SEA_LANTERN);
-                b.set(cx, 1, cz, Blocks.RED_CARPET);
+                b.set(cx, 1, cz, theme == Theme.LODGE ? Blocks.WHITE_CARPET : Blocks.RED_CARPET);
+            }
+        }
+    }
+
+    /** The great hall's feature, set against its north side. */
+    private static void centrepiece(Builder b) {
+        switch (theme) {
+            case MANOR, LODGE -> {
+                b.fill(-3, 1, -6, -3, 3, -6, Blocks.BRICKS);
+                b.fill(3, 1, -6, 3, 3, -6, Blocks.BRICKS);
+                b.fill(-3, 3, -6, 3, 3, -6, Blocks.BRICKS);
+                b.set(-1, 1, -6, Blocks.SOUL_LANTERN);
+                b.set(1, 1, -6, Blocks.SOUL_LANTERN);
+            }
+            case MUSEUM -> {
+                // Great bones arching over the north door, on plinths either side of it.
+                for (int side = -1; side <= 1; side += 2) {
+                    b.fill(side * 2, 1, -5, side * 4, 1, -4, Blocks.SMOOTH_STONE_SLAB);
+                    b.fill(side * 2, 1, -5, side * 2, 3, -5, Blocks.BONE_BLOCK);
+                    b.fill(side * 4, 1, -5, side * 4, 3, -5, Blocks.BONE_BLOCK);
+                }
+                b.fill(-4, 4, -5, 4, 4, -5, Blocks.BONE_BLOCK);
+                b.fill(4, 4, -5, 5, 5, -5, Blocks.BONE_BLOCK);
+            }
+            case LINER -> {
+                // The ship's bar, in two halves with the way out between them.
+                for (int side = -1; side <= 1; side += 2) {
+                    b.fill(side * 2, 1, -5, side * 4, 1, -5, Blocks.DARK_OAK_PLANKS);
+                    b.set(side * 2, 2, -5, Blocks.CANDLE);
+                    b.set(side * 4, 2, -5, Blocks.CANDLE);
+                    b.fill(side * 2, 1, -6, side * 4, 3, -6, Blocks.BOOKSHELF);
+                }
+            }
+        }
+    }
+
+    private static void furnish(Builder b, int style, int x, int z, int sx) {
+        switch (style) {
+            case 0 -> b.fill(x, 1, z, x + sx, 3, z, Blocks.BOOKSHELF);
+            case 1 -> {
+                b.set(x, 1, z, Blocks.BARREL);
+                b.set(x + sx, 1, z, Blocks.SMOKER);
+                b.set(x, 2, z, Blocks.LANTERN);
+            }
+            case 2 -> {
+                b.set(x, 1, z, Blocks.DARK_OAK_SLAB);
+                b.set(x + sx, 1, z, Blocks.DARK_OAK_STAIRS);
+                b.set(x, 2, z, Blocks.CANDLE);
+            }
+            case 3 -> {
+                b.set(x, 1, z, Blocks.RED_WOOL);
+                b.set(x + sx, 1, z, Blocks.WHITE_WOOL);
+            }
+            default -> {
+                b.set(x, 1, z, Blocks.COMPOSTER);
+                b.set(x, 2, z, Blocks.AZALEA);
+                b.fill(x + sx, 1, z, x + sx, 2, z, theme.base);
             }
         }
     }
@@ -226,6 +320,8 @@ public final class Mystery {
 
     private static void start(ServerLevel level) {
         reset();
+        build(new Builder(level, CENTER));
+        tell(level, "Tonight: " + theme.title);
         for (UUID id : PLAYERS) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
             if (player != null) {

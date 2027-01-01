@@ -29,7 +29,7 @@ public final class Games {
     /** The maps float high above the overworld, well away from spawn. */
     static final BlockPos ARENA_CENTER = new BlockPos(3000, 200, 4200);
     static final BlockPos HEIST_CENTER = new BlockPos(3000, 200, 3400);
-    static final BlockPos MECH_CENTER = new BlockPos(3000, 200, 3800);
+    static final BlockPos MECH_CENTER = new BlockPos(2600, 200, 3800);
 
     private static final List<Entity> STALE = new ArrayList<>();
     private static long ticks;
@@ -82,7 +82,8 @@ public final class Games {
 
     public static void joinMech(ServerPlayer player) {
         SaveData.PlayerData data = SaveData.of(player.getUUID());
-        boolean alreadyThere = MECH.equals(data.game);
+        // Someone saved on the old, smaller map is moved to the new one.
+        boolean alreadyThere = MECH.equals(data.game) && player.distanceToSqr(Vec3.atCenterOf(MECH_CENTER)) < 100 * 100;
         enter(player, data, MECH);
         ServerLevel level = overworld(player);
         if (!SaveData.foundryBuilt()) {

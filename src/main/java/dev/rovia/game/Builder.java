@@ -7,9 +7,23 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Block placing relative to a map's centre. Only blocks that differ are written. */
-record Builder(ServerLevel level, BlockPos center) {
+record Builder(ServerLevel level, BlockPos center, int turns) {
+    Builder(ServerLevel level, BlockPos center) {
+        this(level, center, 0);
+    }
+
+    /** Where a spot of the layout ends up after the turns, relative to the centre. */
+    BlockPos at(int x, int y, int z) {
+        for (int i = 0; i < turns; i++) {
+            int was = x;
+            x = -z;
+            z = was;
+        }
+        return center.offset(x, y, z);
+    }
+
     void set(int x, int y, int z, BlockState state) {
-        BlockPos pos = center.offset(x, y, z);
+        BlockPos pos = at(x, y, z);
         if (level.getBlockState(pos) != state) {
             level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }

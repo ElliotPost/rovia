@@ -35,13 +35,15 @@ sneak-click your own egg to sell it. Two grey nests are guarded by sentries, so 
 ### Mech Battles
 | Control | Action |
 |---|---|
-| Left / right click | Use your left / right arm |
-| G | Grab an arm and pull. Damaged arms come off |
+| Left click | Swing your right arm |
+| Right click | Swing your left arm |
+| G | Yank an enemy arm. The third yank tears it off |
 | R | Boost |
 | H | Hangar: buy and fit heads, cores, arms, legs, systems and paint |
 
 Damage is tracked for the head, core, each arm and the legs. Earn scrap by taking arms and
-destroying mechs. Practice drones join when you play.
+destroying mechs. You pilot from a glass cockpit in first person, in a large steel yard, and practice
+drones join when you play.
 
 ### Lantern Halls
 Fifty doors, played together, ending at a dead elevator. Your lantern burns oil; **sneak** to shutter it.
@@ -56,18 +58,21 @@ Keys hide in drawers, and some drawers bite. The lamps stutter before something 
 | The Listener | Hold still (looking around is fine) |
 | The Snuffer | Turn and look behind you |
 
+The halls run through seventeen kinds of room, from chapels and kitchens to a flooded cellar.
 Porcelain figures move when you aren't watching them by lantern light. At door 50, find three fuses, set
 the breakers to match the lamps and crank the generator while everything comes at once. Losing your nerve
 there restarts only that room.
 
 ### Midnight Manor
-A murder mystery for eight; computer guests fill empty places. The **Stalker** stabs (left click) or throws
+A murder mystery for eight, in a manor, museum, winter lodge or ocean liner, with walls and furniture
+that change each round; computer guests fill empty places. The **Stalker** stabs (left click) or throws
 (right click). The **Warden** fires with right click, but shooting an innocent takes you both down; their
 revolver can be picked up. **Guests** survive until dawn, and ten coins in a round buys a revolver.
 
 ### Calamity Isle
 Survive a round of flood, meteors, tornado, earthquake, lightning, blizzard, acid rain or tidal wave. The
-island is rebuilt after each one.
+island is rebuilt after each one as a meadow village, desert outpost, frozen harbour or jungle, turned a
+random way round. Blocks broken by anything but acid are thrown through the air and stay where they land.
 
 ### Driftworks
 Start with a small raft. Right click with a material to add a block, left click to take it back, buy more at
