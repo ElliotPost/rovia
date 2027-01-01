@@ -172,6 +172,10 @@ final class Emberwood extends MiniGame {
                 Child child = new Child();
                 child.bot = spawnBot(level, "§eLost " + LOST[i],
                         spot(Math.round(Math.cos(a) * (24 + i * 4)), 1, Math.round(Math.sin(a) * (24 + i * 4))));
+                var size = child.bot.body.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+                if (size != null) {
+                    size.setBaseValue(0.7);
+                }
                 children.add(child);
             }
         }

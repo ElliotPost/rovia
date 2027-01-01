@@ -8,4 +8,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface MannequinInvoker {
     @Invoker("setHideDescription")
     void rovia$setHideDescription(boolean hide);
+
+    @Invoker("setProfile")
+    void rovia$setProfile(net.minecraft.world.item.component.ResolvableProfile profile);
 }

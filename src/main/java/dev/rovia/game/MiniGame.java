@@ -117,6 +117,9 @@ abstract class MiniGame {
             built = false;
         }
         players.add(player.getUUID());
+        // Anything spawned before its chunk has loaded is saved straight out again and comes
+        // back as a copy the game knows nothing about, so the whole map is loaded first.
+        hold(level, true);
         if (!built) {
             built = true;
             build(level);
@@ -141,7 +144,23 @@ abstract class MiniGame {
         players.clear();
         clearEntities();
         reset();
+        if (built && server != null) {
+            hold(server.overworld(), false);
+        }
         built = false;
+    }
+
+    private void hold(ServerLevel level, boolean on) {
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 3; z++) {
+                int cx = (center.getX() >> 4) + x;
+                int cz = (center.getZ() >> 4) + z;
+                level.setChunkForced(cx, cz, on);
+                if (on) {
+                    level.getChunk(cx, cz);
+                }
+            }
+        }
     }
 
     final void tick(MinecraftServer server) {
@@ -243,6 +262,7 @@ abstract class MiniGame {
         body.setCustomName(Component.literal(name));
         body.setCustomNameVisible(true);
         body.setPos(at);
+        Skins.wear(body, name);
         Props.adopt(level, body);
         Bot bot = new Bot(body);
         bots.add(bot);

@@ -14,8 +14,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -26,16 +33,48 @@ import net.minecraft.world.phys.Vec3;
  * smooth; every stop raises a ghost town beside the track to loot.
  */
 final class LastLine extends MiniGame {
-    private static final int LENGTH = 70;
+    /** Half the width and length of the box of desert, and how high its sky is. */
+    private static final int WIDE = 20;
+    private static final int LONG = 28;
+    private static final int SKY = 14;
     private static final int STOP_EVERY = 500;
     private static final int GOAL = 5000;
-    private static final int CLIP = 6;
+    private static final int DAY = 1200;
+    private static final int NIGHT = 700;
+
+    private enum Gun {
+        REVOLVER("Revolver", Items.CROSSBOW, 8, 6, 2, 0),
+        RIFLE("Rifle", Items.SPYGLASS, 6, 12, 5, 80),
+        MINIGUN("Minigun", Items.BLAZE_ROD, 2, 0, 2, 220);
+
+        final String title;
+        final Item item;
+        final int delay;
+        /** Rounds before reloading; none means it never runs dry. */
+        final int clip;
+        final int damage;
+        final int cost;
+
+        Gun(String title, Item item, int delay, int clip, int damage, int cost) {
+            this.title = title;
+            this.item = item;
+            this.delay = delay;
+            this.clip = clip;
+            this.damage = damage;
+            this.cost = cost;
+        }
+    }
+
+    private static final int WALL_COST = 60;
+    private static final int[] ENGINE_COST = {50, 90};
 
     private static final class Rider {
         float health = 100;
-        int ammo = 36;
-        int loaded = CLIP;
+        int ammo = 60;
+        int loaded = Gun.REVOLVER.clip;
         long readyAt;
+        /** The minigun keeps firing until this, while the button is held. */
+        long firingUntil;
     }
 
     private static final class Husk {
@@ -70,6 +109,14 @@ final class LastLine extends MiniGame {
     private int nextStop;
     private long nextHuskAt;
     private long restartAt;
+    private Gun gun = Gun.REVOLVER;
+    private boolean walls;
+    private int engine;
+    private boolean night;
+    private long phaseEnds;
+    private Interaction wallSign;
+    private Interaction engineSign;
+    private Interaction gunSign;
 
     LastLine() {
         super("lastline", "Last Line", new BlockPos(4600, 120, 1400));
@@ -79,22 +126,20 @@ final class LastLine extends MiniGame {
     protected void build(ServerLevel level) {
         Builder b = new Builder(level, center);
         for (int x = -26; x <= 26; x++) {
-            for (int z = -LENGTH / 2 - 8; z <= LENGTH / 2 + 8; z++) {
-                boolean edge = Math.abs(x) == 26 || Math.abs(z) == LENGTH / 2 + 8;
+            for (int z = -43; z <= 43; z++) {
+                boolean inside = Math.abs(x) < WIDE && Math.abs(z) < LONG;
+                // Anything left of an older, wider desert goes.
+                if (!inside) {
+                    b.fill(x, -2, z, x, SKY, z, Blocks.AIR);
+                    continue;
+                }
                 b.set(x, -2, z, Blocks.SANDSTONE);
                 b.set(x, -1, z, Math.abs(x) <= 2 ? Blocks.GRAVEL : Blocks.SAND);
-                if (Math.abs(x) == 1) {
-                    b.set(x, 0, z, Blocks.IRON_BLOCK);
-                } else if (x == 0) {
-                    b.set(x, 0, z, Blocks.DARK_OAK_PLANKS);
-                } else {
-                    b.set(x, 0, z, Blocks.AIR);
-                }
-                for (int y = 1; y <= 10; y++) {
-                    b.set(x, y, z, edge ? Blocks.BARRIER : Blocks.AIR);
-                }
+                b.set(x, 0, z, Math.abs(x) == 1 ? Blocks.IRON_BLOCK : x == 0 ? Blocks.DARK_OAK_PLANKS : Blocks.AIR);
+                b.fill(x, 1, z, x, SKY - 1, z, Blocks.AIR);
             }
         }
+        sky(b, false);
         // The train runs north: engine at the front, two open cars behind. Its deck is at y = 1.
         b.fill(-3, 1, -14, 3, 1, 14, Blocks.SPRUCE_PLANKS);
         for (int z : new int[] {-4, 5}) {
@@ -130,6 +175,89 @@ final class LastLine extends MiniGame {
         }
     }
 
+    /** The walls and lid of the box are the sky: blue with a sun, or black with stars. */
+    private static void sky(Builder b, boolean night) {
+        for (int x = -WIDE; x <= WIDE; x++) {
+            for (int z = -LONG; z <= LONG; z++) {
+                boolean side = Math.abs(x) == WIDE || Math.abs(z) == LONG;
+                boolean star = Math.floorMod(x * 31 + z * 17, 37) == 0;
+                boolean orb = Math.abs(x - 9) <= 2 && Math.abs(z + 15) <= 2;
+                b.set(x, SKY, z, night ? orb ? Blocks.SMOOTH_QUARTZ : star ? Blocks.SEA_LANTERN : Blocks.BLACK_CONCRETE
+                        : orb ? Blocks.SHROOMLIGHT : Math.floorMod(x / 3 * 7 + z / 2 * 5, 23) == 0
+                                ? Blocks.WHITE_CONCRETE : Blocks.LIGHT_BLUE_CONCRETE);
+                if (side) {
+                    for (int y = -1; y < SKY; y++) {
+                        boolean twinkle = Math.floorMod(x * 13 + z * 7 + y * 29, 41) == 0;
+                        b.set(x, y, z, night
+                                ? y > 3 && twinkle ? Blocks.SEA_LANTERN : y < 2 ? Blocks.BLUE_TERRACOTTA
+                                        : Blocks.BLACK_CONCRETE
+                                : y < 2 ? Blocks.WHITE_CONCRETE : Blocks.LIGHT_BLUE_CONCRETE);
+                    }
+                }
+            }
+        }
+        // No daylight gets into a closed box, so it is lit from inside.
+        BlockState glow = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, night ? 11 : 15);
+        for (int x = -WIDE + 4; x < WIDE; x += 7) {
+            for (int z = -LONG + 4; z < LONG; z += 7) {
+                b.set(x, 7, z, glow);
+            }
+        }
+    }
+
+    /** Side walls round the cars: closed while moving, with the stair gaps open at a stop. */
+    private void fitWalls(ServerLevel level) {
+        Builder b = new Builder(level, center);
+        for (int z = -8; z <= 14; z++) {
+            boolean stair = z == -5 || z == 0 || z == 10;
+            for (int x : new int[] {-3, 3}) {
+                if (walls) {
+                    boolean open = stair && stopped;
+                    b.set(x, 2, z, open ? Blocks.AIR : Blocks.SPRUCE_PLANKS);
+                    b.set(x, 3, z, open ? Blocks.AIR : Blocks.IRON_BARS);
+                } else {
+                    boolean rail = z % 5 != 0 && z != -4 && z != 5;
+                    b.set(x, 2, z, rail ? Blocks.SPRUCE_FENCE : Blocks.AIR);
+                    b.set(x, 3, z, Blocks.AIR);
+                }
+            }
+        }
+        for (int x = -2; x <= 2; x++) {
+            b.set(x, 2, 14, walls ? Blocks.SPRUCE_PLANKS : Blocks.SPRUCE_FENCE);
+            b.set(x, 3, 14, walls ? Blocks.IRON_BARS : Blocks.AIR);
+        }
+    }
+
+    private void labelUpgrades() {
+        wallSign.setCustomName(Component.literal(walls ? "Walls fitted" : "Walls  $" + WALL_COST));
+        engineSign.setCustomName(Component.literal(engine >= ENGINE_COST.length ? "Engine maxed"
+                : "Engine  $" + ENGINE_COST[engine]));
+        Gun next = gun == Gun.MINIGUN ? null : Gun.values()[gun.ordinal() + 1];
+        gunSign.setCustomName(Component.literal(next == null ? "Minigun fitted" : next.title + "  $" + next.cost));
+    }
+
+    private boolean spend(ServerPlayer player, int cost) {
+        if (money < cost) {
+            say(player, "That costs $" + cost + ". You have $" + money + ".");
+            return false;
+        }
+        money -= cost;
+        sound((ServerLevel) player.level(), player.position(), SoundEvents.ANVIL_USE, 1.4f);
+        return true;
+    }
+
+    private void arm(ServerPlayer player) {
+        GameBook.arm(player, new ItemStack(gun.item), gun.title + " (right click)");
+        Rider rider = riders.get(player.getUUID());
+        if (rider != null) {
+            rider.loaded = gun.clip;
+        }
+    }
+
+    private static void daylight(ServerPlayer player) {
+        player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 400, 0, false, false, false));
+    }
+
     // ---- players ----
 
     @Override
@@ -138,11 +266,14 @@ final class LastLine extends MiniGame {
             newRun(level);
         }
         riders.put(player.getUUID(), new Rider());
-        GameBook.arm(player, new ItemStack(Items.CROSSBOW), "Revolver (right click)");
+        arm(player);
         sendToStart(player, level);
-        chat(player, "Last Line. Ride " + GOAL / 1000 + " km to safety. Click the firebox to feed it coal, or the train"
-                + " stops. At each ghost town, loot the crates for coal, ammo and cash, then click the firebox to pull"
-                + " out. Right click to shoot.");
+        if (!night) {
+            daylight(player);
+        }
+        chat(player, "Last Line. Ride " + GOAL / 1000 + " km to safety. Click the firebox to feed it coal. Loot the"
+                + " ghost towns for coal, ammo and cash, and buy walls, a faster engine and better guns at the back"
+                + " of the train. The husks only come out at night. Right click to shoot.");
     }
 
     @Override
@@ -153,6 +284,7 @@ final class LastLine extends MiniGame {
     @Override
     protected void left(ServerPlayer player) {
         riders.remove(player.getUUID());
+        player.removeEffect(MobEffects.NIGHT_VISION);
     }
 
     @Override
@@ -176,19 +308,37 @@ final class LastLine extends MiniGame {
         boiler = button(level, spot(0, 2, -7.9), 1.2f, 1.4f, "Firebox");
         distance = 0;
         fuel = 60;
-        coal = 4;
+        coal = 6;
         money = 0;
+        gun = Gun.REVOLVER;
+        walls = false;
+        engine = 0;
+        night = false;
+        phaseEnds = now + DAY;
         stopped = false;
         nextStop = STOP_EVERY;
         nextHuskAt = now + 200;
-        for (int i = 0; i < 36; i++) {
-            scatter(level, -LENGTH / 2.0 + i * LENGTH / 36.0);
+        Builder b = new Builder(level, center);
+        sky(b, false);
+        fitWalls(level);
+        remove(wallSign);
+        remove(engineSign);
+        remove(gunSign);
+        wallSign = button(level, spot(-2, 2, 7), 0.9f, 1.2f, "");
+        engineSign = button(level, spot(0, 2, 8), 0.9f, 1.9f, "");
+        gunSign = button(level, spot(2, 2, 7), 0.9f, 1.2f, "");
+        block(level, spot(-2, 2, 7), Blocks.BRICKS, 0f, 0.6f, 0.6f, 0.4f);
+        block(level, spot(0, 2, 8), Blocks.PISTON, 0f, 0.6f, 0.6f, 0.6f);
+        block(level, spot(2, 2, 7), Blocks.SMITHING_TABLE, 0f, 0.6f, 0.6f, 0.6f);
+        labelUpgrades();
+        for (int i = 0; i < 24; i++) {
+            scatter(level, -LONG + 1 + i * (LONG - 1) * 2.0 / 24);
         }
     }
 
     /** A rock, cactus, dead bush or telegraph pole out on the sand. */
     private void scatter(ServerLevel level, double z) {
-        double x = (RANDOM.nextBoolean() ? 1 : -1) * (13 + RANDOM.nextDouble() * 11);
+        double x = (RANDOM.nextBoolean() ? 1 : -1) * (12.5 + RANDOM.nextDouble() * 5.5);
         int kind = RANDOM.nextInt(4);
         Block block = switch (kind) {
             case 0 -> Blocks.CACTUS;
@@ -246,9 +396,7 @@ final class LastLine extends MiniGame {
         block(level, spot(-7.5, 0, -10), Blocks.WHITE_WOOL, 0f, 0.7f, 1.7f, 0.5f);
         ammoStall = button(level, spot(7.5, 0, -10), 1f, 2f, "Trader: 12 rounds $10");
         block(level, spot(7.5, 0, -10), Blocks.BROWN_WOOL, 0f, 0.7f, 1.7f, 0.5f);
-        for (int i = 0; i < 3 + (int) (distance / 800); i++) {
-            husk(level, spot((RANDOM.nextBoolean() ? 1 : -1) * (13 + RANDOM.nextInt(8)), 0, RANDOM.nextInt(44) - 22));
-        }
+        fitWalls(level);
         sound(level, spot(0, 3, -12), SoundEvents.BELL_BLOCK, 0.6f);
         tell("A ghost town. Loot it, then click the firebox to pull out.");
     }
@@ -274,7 +422,7 @@ final class LastLine extends MiniGame {
 
     private void husk(ServerLevel level, Vec3 at) {
         Husk husk = new Husk();
-        husk.health = 3 + (int) (distance / 1500);
+        husk.health = 4 + (int) (distance / 2000);
         husk.bot = spawnBot(level, "§2Husk", at);
         husks.add(husk);
     }
@@ -288,6 +436,30 @@ final class LastLine extends MiniGame {
         if (rider == null) {
             return true;
         }
+        if (entity == wallSign) {
+            if (!walls && spend(player, WALL_COST)) {
+                walls = true;
+                fitWalls(level);
+                say(player, "Walls fitted");
+            }
+            labelUpgrades();
+            return true;
+        } else if (entity == engineSign) {
+            if (engine < ENGINE_COST.length && spend(player, ENGINE_COST[engine])) {
+                engine++;
+                say(player, "Faster engine: towns come sooner");
+            }
+            labelUpgrades();
+            return true;
+        } else if (entity == gunSign) {
+            if (gun != Gun.MINIGUN && spend(player, Gun.values()[gun.ordinal() + 1].cost)) {
+                gun = Gun.values()[gun.ordinal() + 1];
+                online().forEach(this::arm);
+                say(player, gun == Gun.MINIGUN ? "MINIGUN. Hold right click. It never runs out." : "Rifle fitted");
+            }
+            labelUpgrades();
+            return true;
+        }
         if (entity == boiler) {
             if (stopped) {
                 if (fuel < 20 && coal == 0) {
@@ -299,6 +471,7 @@ final class LastLine extends MiniGame {
                     }
                     clearTown(level);
                     stopped = false;
+                    fitWalls(level);
                     sound(level, spot(0, 3, -12), SoundEvents.NOTE_BLOCK_FLUTE.value(), 0.6f);
                     tell("All aboard.");
                 }
@@ -336,7 +509,7 @@ final class LastLine extends MiniGame {
                         rider.ammo += 8;
                         say(player, "+8 rounds");
                     } else {
-                        int cash = 10 + RANDOM.nextInt(20);
+                        int cash = 20 + RANDOM.nextInt(25);
                         money += cash;
                         say(player, "+$" + cash);
                     }
@@ -355,50 +528,66 @@ final class LastLine extends MiniGame {
     @Override
     protected void used(ServerPlayer player) {
         Rider rider = riders.get(player.getUUID());
-        if (rider == null || now < rider.readyAt) {
+        if (rider == null) {
+            return;
+        }
+        if (gun == Gun.MINIGUN) {
+            // A held button only clicks a few times a second; the barrels keep turning between.
+            rider.firingUntil = now + 5;
+        } else {
+            fire(player, rider);
+        }
+    }
+
+    private void fire(ServerPlayer player, Rider rider) {
+        if (now < rider.readyAt) {
             return;
         }
         ServerLevel level = (ServerLevel) player.level();
-        if (rider.loaded == 0) {
-            int take = Math.min(CLIP, rider.ammo);
+        if (gun.clip > 0 && rider.loaded == 0) {
+            int take = Math.min(gun.clip, rider.ammo);
             if (take == 0) {
                 say(player, "Out of ammo");
                 return;
             }
             rider.ammo -= take;
             rider.loaded = take;
-            rider.readyAt = now + 30;
+            rider.readyAt = now + 24;
             sound(level, player.position(), SoundEvents.CROSSBOW_LOADING_END.value(), 1f);
             say(player, "Reloading...");
             return;
         }
-        rider.loaded--;
-        rider.readyAt = now + 8;
+        if (gun.clip > 0) {
+            rider.loaded--;
+        }
+        rider.readyAt = now + gun.delay;
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(player.getLookAngle().scale(40));
         Husk hit = null;
         double best = 40;
         for (Husk husk : husks) {
-            var at = husk.bot.body.getBoundingBox().inflate(0.25).clip(eye, end);
+            var at = husk.bot.body.getBoundingBox().inflate(0.35).clip(eye, end);
             if (at.isPresent() && eye.distanceTo(at.get()) < best) {
                 best = eye.distanceTo(at.get());
                 hit = husk;
             }
         }
-        for (double d = 1.5; d < best; d += 0.9) {
+        for (double d = 1.5; d < best; d += 1.2) {
             Vec3 at = eye.add(player.getLookAngle().scale(d));
             level.sendParticles(ParticleTypes.CRIT, at.x, at.y - 0.15, at.z, 1, 0, 0, 0, 0);
         }
-        sound(level, player.position(), SoundEvents.FIREWORK_ROCKET_BLAST, 0.7f);
+        sound(level, player.position(), SoundEvents.FIREWORK_ROCKET_BLAST,
+                gun == Gun.MINIGUN ? 1.6f : gun == Gun.RIFLE ? 0.5f : 0.8f);
         if (hit != null) {
             Vec3 at = hit.bot.pos().add(0, 1, 0);
-            level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, at.x, at.y, at.z, 6, 0.2, 0.2, 0.2, 0.1);
+            level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, at.x, at.y, at.z, 4, 0.2, 0.2, 0.2, 0.1);
             sound(level, at, SoundEvents.HUSK_HURT, 1f);
-            if (--hit.health <= 0) {
+            hit.health -= gun.damage;
+            if (hit.health <= 0) {
                 level.sendParticles(ParticleTypes.POOF, at.x, at.y, at.z, 15, 0.3, 0.5, 0.3, 0.02);
                 removeBot(hit.bot);
                 husks.remove(hit);
-                money += 3;
+                money += 6;
                 SaveData.of(player.getUUID()).lineKills++;
             }
         }
@@ -414,27 +603,57 @@ final class LastLine extends MiniGame {
                 newRun(level);
                 for (ServerPlayer player : online()) {
                     riders.put(player.getUUID(), new Rider());
+                    arm(player);
                     sendToStart(player, level);
                 }
             }
             return;
         }
+        if (now >= phaseEnds) {
+            night = !night;
+            phaseEnds = now + (night ? NIGHT : DAY);
+            sky(new Builder(level, center), night);
+            for (ServerPlayer player : online()) {
+                if (night) {
+                    player.removeEffect(MobEffects.NIGHT_VISION);
+                } else {
+                    daylight(player);
+                }
+            }
+            nextHuskAt = now + 100;
+            if (night) {
+                tell("§cNight falls. The husks are coming.");
+                sound(level, spot(0, 3, 0), SoundEvents.AMBIENT_CAVE.value(), 0.7f);
+            } else {
+                for (Husk husk : husks) {
+                    Vec3 at = husk.bot.pos().add(0, 1, 0);
+                    level.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z, 20, 0.3, 0.6, 0.3, 0.02);
+                    removeBot(husk.bot);
+                }
+                husks.clear();
+                tell("§eSunrise. The husks burn away.");
+            }
+        }
+        if (night && now >= nextHuskAt && husks.size() < Math.min(6, 2 + (int) (distance / 1500))) {
+            nextHuskAt = now + 120;
+            husk(level, spot(RANDOM.nextBoolean() ? 8 : -8, 0, RANDOM.nextInt(24) - 10));
+        }
         boolean moving = !stopped && fuel > 0;
         if (moving) {
-            fuel = Math.max(0, fuel - 0.06);
-            distance += 0.5;
+            fuel = Math.max(0, fuel - 0.05);
+            distance += 0.5 + engine * 0.2;
             for (Iterator<Scenery> it = scenery.iterator(); it.hasNext();) {
                 Scenery s = it.next();
-                s.z += 0.45;
-                if (s.z > LENGTH / 2.0) {
+                s.z += 0.45 + engine * 0.18;
+                if (s.z > LONG - 1) {
                     remove(s.entity);
                     it.remove();
                 } else {
                     s.entity.setPos(s.entity.getX(), s.entity.getY(), center.getZ() + 0.5 + s.z);
                 }
             }
-            while (scenery.size() < 36) {
-                scatter(level, -LENGTH / 2.0 + RANDOM.nextDouble() * 2);
+            while (scenery.size() < 24) {
+                scatter(level, -LONG + 1 + RANDOM.nextDouble() * 2);
             }
             if (now % 4 == 0) {
                 Vec3 stack = spot(-1, 7, -13);
@@ -450,10 +669,6 @@ final class LastLine extends MiniGame {
                     return;
                 }
                 town(level);
-            } else if (now >= nextHuskAt && husks.size() < 3 + distance / 1200) {
-                // Out on the open line they come running from the sides.
-                nextHuskAt = now + Math.max(70, 200 - (long) distance / 30);
-                husk(level, spot(RANDOM.nextBoolean() ? 8 : -8, 0, RANDOM.nextInt(24) - 10));
             }
         } else if (!stopped && now % 60 == 0) {
             tell("The train is out of steam! Feed the firebox.");
@@ -464,6 +679,23 @@ final class LastLine extends MiniGame {
             }
         }
         List<ServerPlayer> here = online().stream().filter(p -> !p.isSpectator()).toList();
+        for (ServerPlayer player : here) {
+            Rider rider = riders.get(player.getUUID());
+            if (rider == null) {
+                continue;
+            }
+            // The box has no real sun, so daylight is lent to the riders' eyes.
+            if (!night && now % 100 == 0) {
+                daylight(player);
+            }
+            if (gun == Gun.MINIGUN && now <= rider.firingUntil) {
+                fire(player, rider);
+            }
+            // Wounds close slowly if you can stay out of reach.
+            if (now % 20 == 0) {
+                rider.health = Math.min(100, rider.health + 1.5f);
+            }
+        }
         for (Husk husk : husks) {
             ServerPlayer prey = null;
             for (ServerPlayer player : here) {
@@ -485,13 +717,16 @@ final class LastLine extends MiniGame {
                 goal = Math.abs(me.z - step) < 0.4 ? new Vec3(middle + side * 2, goal.y, step)
                         : new Vec3(middle + side * 7, me.y, step);
             }
-            boolean close = me.distanceTo(prey.position()) < 1.7;
-            walk(level, husk.bot, close ? null : goal, 0.13 + distance / 100000);
+            // A wall between them stops a swipe.
+            boolean close = me.distanceTo(prey.position()) < 1.6 && level.clip(new ClipContext(me.add(0, 1.2, 0),
+                    prey.position().add(0, 1.2, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+                    husk.bot.body)).getType() == HitResult.Type.MISS;
+            walk(level, husk.bot, close ? null : goal, 0.095 + distance / 200000);
             face(husk.bot, prey.position());
             if (close && now >= husk.readyAt) {
-                husk.readyAt = now + 30;
+                husk.readyAt = now + 40;
                 husk.bot.body.swing(InteractionHand.MAIN_HAND, true);
-                hurt(level, prey, 12);
+                hurt(level, prey, 7);
                 if (restartAt > 0) {
                     return;
                 }
@@ -501,9 +736,9 @@ final class LastLine extends MiniGame {
             for (ServerPlayer player : here) {
                 Rider rider = riders.get(player.getUUID());
                 if (rider != null) {
-                    say(player, String.format("%.1f/%d km   Fuel %d%%   Coal %d   HP %d   Ammo %d+%d   $%d",
-                            distance / 1000, GOAL / 1000, (int) fuel, coal, (int) rider.health, rider.loaded,
-                            rider.ammo, money));
+                    say(player, String.format("%s  %.1f/%d km   Fuel %d%%   Coal %d   HP %d   Ammo %s   $%d",
+                            night ? "Night" : "Day", distance / 1000, GOAL / 1000, (int) fuel, coal,
+                            (int) rider.health, gun.clip == 0 ? "∞" : rider.loaded + "+" + rider.ammo, money));
                 }
             }
         }

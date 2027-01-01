@@ -96,8 +96,10 @@ from the work shift), take cutters from the guard room locker, cut the rusted ba
 Guards click prisoners who are somewhere they shouldn't be.
 
 ### Last Line
-A 5 km train ride. Click the firebox to feed it coal and right click to shoot. Every 500 m a ghost town
-appears: loot it, see the doctor or trader, then click the firebox to leave.
+A 5 km train ride across a desert boxed in by its own sky. Click the firebox to feed it coal and right
+click to shoot. Every 500 m a ghost town appears: loot it, see the doctor or trader, then click the
+firebox to leave. Husks only come out at night. At the back of the train you can buy walls, a faster
+engine (towns arrive sooner), then a rifle and a minigun that never runs out.
 
 ### Emberwood
 Survive 99 nights. Punch trees for wood and feed the campfire, pick berries (right click to eat), and walk
@@ -113,4 +115,5 @@ returns there, and from the lobby it takes you out into the world. Older worlds 
 
 `tools/PreviewLoadingScreen.java` renders the loading screen to a PNG without the game.
 
-`tools/make_menu_theme.py` (needs Pillow) redraws the menu textures.
+`tools/make_menu_theme.py` (needs Pillow) redraws the menu textures, and `tools/make_skins.py` the skins
+that computer characters wear.

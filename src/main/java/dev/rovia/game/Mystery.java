@@ -342,6 +342,7 @@ public final class Mystery {
             actor.body.setCustomNameVisible(true);
             Vec3 at = roomCenter(i % 8 < 4 ? i % 8 : i % 8 + 1);
             actor.body.setPos(at);
+            Skins.wear(actor.body, actor.name);
             Props.adopt(level, actor.body);
             ACTORS.add(actor);
         }
