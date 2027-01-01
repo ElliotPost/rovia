@@ -53,6 +53,9 @@ public final class SaveData {
         public int lineBest;
         public int lineWins;
         public int lineKills;
+        public int emberNight;
+        public int emberBest;
+        public int emberWins;
     }
 
     private static final class Data {

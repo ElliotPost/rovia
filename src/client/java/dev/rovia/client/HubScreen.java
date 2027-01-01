@@ -48,7 +48,8 @@ public final class HubScreen extends Screen {
         {"Ricochet", "ricochet", "Parry the homing ball"},
         {"Blackout Lab", "blackout", "Hack, hide, escape"},
         {"Ironbar Yard", "ironbar", "Break out, or guard"},
-        {"Last Line", "lastline", "Ride the wasteland"}};
+        {"Last Line", "lastline", "Ride the wasteland"},
+        {"Emberwood", "emberwood", "Survive 99 nights"}};
 
     private final List<Button> nav = new ArrayList<>();
     private final List<Button> games = new ArrayList<>();
@@ -269,6 +270,19 @@ public final class HubScreen extends Screen {
             for (int wheel = 6; wheel < 23; wheel += 6) {
                 box(graphics, left, top, p, wheel, 13, 3, 2, 0xFF6D7078);
             }
+        } else if (index == 11) {
+            // A campfire among dark pines, with eyes beyond it.
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF0B1224, 0xFF14231C);
+            for (int pine : new int[] {1, 7, 20, 25}) {
+                box(graphics, left, top, p, pine + 1, 3, 2, 3, 0xFF0A130E);
+                box(graphics, left, top, p, pine, 6, 4, 9, 0xFF0A130E);
+            }
+            box(graphics, left, top, p, 22, 8, 1, 1, 0xFFFF4040);
+            box(graphics, left, top, p, 24, 8, 1, 1, 0xFFFF4040);
+            box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2A2118);
+            box(graphics, left, top, p, 12, 14, 7, 2, 0xFF6A4526);
+            box(graphics, left, top, p, 13, 10, 5, 4, 0xFFF07A2C);
+            box(graphics, left, top, p, 14, 8, 3, 5, 0xFFFFC857);
         } else {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF8FD6F0, 0xFF2F7FB0);
             box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);

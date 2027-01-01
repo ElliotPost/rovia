@@ -38,6 +38,7 @@ public final class Lobby {
         new Gate("blackout", "Blackout Lab", Blocks.WHITE_CONCRETE, Blocks.LIGHT_GRAY_STAINED_GLASS, 23, 14, true),
         new Gate("ironbar", "Ironbar Yard", Blocks.ORANGE_CONCRETE, Blocks.ORANGE_STAINED_GLASS, -23, -13, true),
         new Gate("lastline", "Last Line", Blocks.TERRACOTTA, Blocks.BROWN_STAINED_GLASS, 23, -13, true),
+        new Gate("emberwood", "Emberwood", Blocks.GREEN_TERRACOTTA, Blocks.GREEN_STAINED_GLASS, -12, 23, false),
     };
 
     private static final Set<UUID> PLAYERS = new java.util.HashSet<>();

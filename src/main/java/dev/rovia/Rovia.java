@@ -112,6 +112,13 @@ public final class Rovia implements ModInitializer {
                 }
                 return InteractionResult.SUCCESS;
             }
+            // Success again, so the punch reaches the server, which may be a tree to chop.
+            if (Games.isMiniPlayer(player)) {
+                if (player instanceof ServerPlayer chopper) {
+                    Games.miniHit(chopper, pos);
+                }
+                return InteractionResult.SUCCESS;
+            }
             return Games.isPlaying(player) ? InteractionResult.FAIL : InteractionResult.PASS;
         });
         // The book is left to the client, which opens the game list.

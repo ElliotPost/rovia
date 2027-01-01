@@ -96,6 +96,9 @@ abstract class MiniGame {
 
     protected void left(ServerPlayer player) {}
 
+    /** A left click on a block of the map. */
+    protected void hit(ServerPlayer player, BlockPos pos) {}
+
     // ---- players ----
 
     final boolean isPlaying(Entity entity) {

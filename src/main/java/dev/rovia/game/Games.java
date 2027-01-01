@@ -32,7 +32,7 @@ public final class Games {
     static final BlockPos MECH_CENTER = new BlockPos(2600, 200, 3800);
 
     /** The games built on MiniGame. */
-    static final List<MiniGame> MINIS = List.of(new Ricochet(), new BlackoutLab(), new IronbarYard(), new LastLine());
+    static final List<MiniGame> MINIS = List.of(new Ricochet(), new BlackoutLab(), new IronbarYard(), new LastLine(), new Emberwood());
 
     private static MiniGame mini(String id) {
         return MINIS.stream().filter(m -> m.id.equals(id)).findFirst().orElse(null);
@@ -54,6 +54,13 @@ public final class Games {
     public static boolean miniClick(ServerPlayer player, Entity entity, boolean attack) {
         MiniGame game = miniOf(player);
         return game != null && game.clicked(player, entity, attack);
+    }
+
+    public static void miniHit(ServerPlayer player, BlockPos pos) {
+        MiniGame game = miniOf(player);
+        if (game != null) {
+            game.hit(player, pos);
+        }
     }
 
     public static void miniUse(ServerPlayer player) {

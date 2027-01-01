@@ -1,8 +1,9 @@
 # Project: Rovia
 
 A Fabric mod for Minecraft 1.21.11 bringing Roblox-style games to Minecraft.
-Seven games: **Rovia Battlegrounds**, **Egg Heist**, **Mech Battles**, **Lantern Halls**, **Midnight Manor**,
-**Calamity Isle** and **Driftworks**.
+Twelve games: **Rovia Battlegrounds**, **Egg Heist**, **Mech Battles**, **Lantern Halls**, **Midnight Manor**,
+**Calamity Isle**, **Driftworks**, **Ricochet**, **Blackout Lab**, **Ironbar Yard**, **Last Line** and
+**Emberwood**.
 
 ## Install
 Needs Fabric Loader and Fabric API. Put the jar in `mods/`. In multiplayer, the
@@ -79,6 +80,29 @@ Start with a small raft. Right click with a material to add a block, left click 
 the shop stalls and click **LAUNCH** to sail. Steer with left and right. Rocks, logs, ice, gates and cannons
 knock blocks off; too much stone or iron without planks or floats sinks you. You earn gold for distance and
 250 for reaching the treasure, and your raft is repaired after every run.
+
+### Ricochet
+A ball picks a target and rushes them. Right click just before it arrives to knock it at whoever you are
+looking at. It speeds up with every parry; last one standing wins. Computer players fill the empty places.
+
+### Blackout Lab
+One Warden, four survivors, chosen at random. Survivors click a terminal and stay by it to hack it; four
+hacked powers the exits. The Warden hits a survivor to knock them down, clicks to carry them and clicks a pod
+to freeze them. Teammates click the pod to free them.
+
+### Ironbar Yard
+Click a sign to be a prisoner or a guard. Prisoners lift a keycard from behind a guard (or buy one with pay
+from the work shift), take cutters from the guard room locker, cut the rusted bars and run out of the gate.
+Guards click prisoners who are somewhere they shouldn't be.
+
+### Last Line
+A 5 km train ride. Click the firebox to feed it coal and right click to shoot. Every 500 m a ghost town
+appears: loot it, see the doctor or trader, then click the firebox to leave.
+
+### Emberwood
+Survive 99 nights. Punch trees for wood and feed the campfire, pick berries (right click to eat), and walk
+lost campers home so each night counts for more. At night the Hollow hunts anyone outside the firelight.
+The world's clock follows the forest while you are there. Your night count is saved.
 
 ## Lobby
 A newly created world starts you in a sky plaza with an archway to each game. `/rovia leave` in a game

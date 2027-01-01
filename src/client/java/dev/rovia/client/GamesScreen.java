@@ -37,6 +37,7 @@ public final class GamesScreen extends Screen {
             {"Driftworks", "boat"}, {"Ricochet", "ricochet"}, {"Blackout Lab", "blackout"},
             {"Ironbar Yard", "ironbar"},
             {"Last Line", "lastline"},
+            {"Emberwood", "emberwood"},
             {"Lobby", "lobby"}};
         for (int i = 0; i < games.length; i++) {
             String id = games[i][1];
