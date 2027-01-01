@@ -34,10 +34,10 @@ public final class GamesScreen extends Screen {
         }
         String[][] games = {{"Battlegrounds", "arena"}, {"Egg Heist", "sag"}, {"Mech Battles", "mech"},
             {"Lantern Halls", "halls"}, {"Midnight Manor", "manor"}, {"Calamity Isle", "isle"},
-            {"Driftworks", "boat"}, {"Lobby", "lobby"}};
+            {"Driftworks", "boat"}, {"Ricochet", "ricochet"}, {"Lobby", "lobby"}};
         for (int i = 0; i < games.length; i++) {
             String id = games[i][1];
-            add(games[i][0], width / 2 - 122 + (i % 2) * 124, 62 + (i / 2) * 26, i == games.length - 1 && i % 2 == 0 ? 244 : 120, () -> {
+            add(games[i][0], width / 2 - 154 + (i % 3) * 104, 58 + (i / 3) * 24, 100, () -> {
                 if (id.equals("arena")) {
                     choosingFighter = true;
                     rebuildWidgets();
@@ -62,7 +62,7 @@ public final class GamesScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, 0xC012131A);
-        Ui.card(graphics, width / 2 - 134, 26, 268, height - 42, Ui.PANEL);
+        Ui.card(graphics, width / 2 - 166, 26, 332, height - 42, Ui.PANEL);
     }
 
     @Override

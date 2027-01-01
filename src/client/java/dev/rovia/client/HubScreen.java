@@ -37,10 +37,6 @@ public final class HubScreen extends Screen {
     /** The command to run once the world has loaded. */
     static String pending;
 
-    private final List<Button> nav = new ArrayList<>();
-    private final List<Button> games = new ArrayList<>();
-    /** How far each tile has lifted towards the cursor, from 0 to 1. */
-    private final float[] lift = new float[7];
     private static final String[][] GAMES = {
         {"Battlegrounds", "arena", "Fight with 6 movesets"},
         {"Egg Heist", "sag", "Raise eggs, raid nests"},
@@ -48,7 +44,13 @@ public final class HubScreen extends Screen {
         {"Lantern Halls", "halls", "Fifty doors in the dark"},
         {"Midnight Manor", "manor", "Who is the Stalker?"},
         {"Calamity Isle", "isle", "Outlive the disaster"},
-        {"Driftworks", "boat", "Build a raft, find gold"}};
+        {"Driftworks", "boat", "Build a raft, find gold"},
+        {"Ricochet", "ricochet", "Parry the homing ball"}};
+
+    private final List<Button> nav = new ArrayList<>();
+    private final List<Button> games = new ArrayList<>();
+    /** How far each tile has lifted towards the cursor, from 0 to 1. */
+    private final float[] lift = new float[GAMES.length];
 
     public HubScreen() {
         super(Component.literal("Project: Rovia"));
@@ -73,12 +75,13 @@ public final class HubScreen extends Screen {
         for (int i = 0; i < labels.length; i++) {
             nav.add(new Button(8, 54 + i * 22, SIDEBAR - 16, 18, labels[i], actions[i]));
         }
-        // Four across, two down; tiles shrink to fit short windows.
+        // Four across; tiles shrink to fit short windows.
+        int rows = (GAMES.length + 3) / 4;
         int cardWidth = Math.min(140, (width - SIDEBAR - 58) / 4);
-        int cardHeight = Math.min(cardWidth * 2 / 3 + 28, (height - 74 - 14) / 2);
+        int cardHeight = Math.min(cardWidth * 2 / 3 + 28, (height - 74 - 6 * rows) / rows);
         for (int i = 0; i < GAMES.length; i++) {
             String command = GAMES[i][1];
-            games.add(new Button(SIDEBAR + 14 + i % 4 * (cardWidth + 10), 74 + i / 4 * (cardHeight + 8), cardWidth,
+            games.add(new Button(SIDEBAR + 14 + i % 4 * (cardWidth + 10), 74 + i / 4 * (cardHeight + 6), cardWidth,
                     cardHeight, GAMES[i][0], () -> play(command)));
         }
     }
@@ -219,6 +222,16 @@ public final class HubScreen extends Screen {
             box(graphics, left, top, p, 10, 4, 6, 2, 0xFFC3C7D0);
             box(graphics, left, top, p, 11, 6, 4, 2, 0xFFADB2BD);
             box(graphics, left, top, p, 12, 8, 2, 5, 0xFF969BA8);
+        } else if (index == 7) {
+            // A glowing ball streaking between two players.
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF2A0F3C, 0xFF0D0D18);
+            box(graphics, left, top, p, 17, 6, 5, 5, 0xFFE05CF0);
+            box(graphics, left, top, p, 18, 7, 3, 3, 0xFFFFFFFF);
+            box(graphics, left, top, p, 11, 9, 6, 2, 0x90E05CF0);
+            box(graphics, left, top, p, 6, 10, 5, 1, 0x60E05CF0);
+            fighter(graphics, left, top, p, 3, 0xFF33C4D6);
+            fighter(graphics, left, top, p, 25, 0xFFF2C94C);
+            box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2D2440);
         } else {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF8FD6F0, 0xFF2F7FB0);
             box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);

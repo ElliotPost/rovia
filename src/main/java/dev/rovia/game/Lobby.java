@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 /** The plaza in the sky where a new world starts: an archway for every game. */
 public final class Lobby {
     static final BlockPos CENTER = new BlockPos(3000, 180, 2600);
-    private static final int RADIUS = 24;
+    private static final int RADIUS = 30;
 
     private record Gate(String game, String title, Block frame, Block glass, int x, int z, boolean facesX) {}
 
@@ -34,6 +34,7 @@ public final class Lobby {
         new Gate(Games.BOAT, "Driftworks", Blocks.CYAN_CONCRETE, Blocks.CYAN_STAINED_GLASS, -18, 5, true),
         new Gate(Games.MANOR, "Midnight Manor", Blocks.PURPLE_CONCRETE, Blocks.PURPLE_STAINED_GLASS, 18, -5, true),
         new Gate(Games.ISLE, "Calamity Isle", Blocks.GREEN_CONCRETE, Blocks.LIME_STAINED_GLASS, 18, 5, true),
+        new Gate("ricochet", "Ricochet", Blocks.MAGENTA_CONCRETE, Blocks.MAGENTA_STAINED_GLASS, -23, 14, true),
     };
 
     private static final Set<UUID> PLAYERS = new java.util.HashSet<>();
@@ -89,8 +90,8 @@ public final class Lobby {
                     continue;
                 }
                 int ring = (int) r;
-                Block floor = ring == 8 || ring == 21 ? Blocks.PURPLE_CONCRETE
-                        : ring == 9 || ring == 20 ? Blocks.SEA_LANTERN
+                Block floor = ring == 8 || ring == 27 ? Blocks.PURPLE_CONCRETE
+                        : ring == 9 || ring == 26 ? Blocks.SEA_LANTERN
                         : (x == 0 || z == 0 || Math.abs(x) == Math.abs(z)) && r > 9 ? Blocks.PURPUR_BLOCK
                         : (x + z & 1) == 0 ? Blocks.SMOOTH_QUARTZ : Blocks.QUARTZ_BRICKS;
                 b.set(x, 0, z, floor);

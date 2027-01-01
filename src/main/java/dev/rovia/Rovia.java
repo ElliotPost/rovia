@@ -53,7 +53,8 @@ public final class Rovia implements ModInitializer {
                         && !MechBattles.isMech(entity) && !LanternHalls.isPlaying(entity)
                         && !dev.rovia.game.Mystery.isPlaying(entity) && !dev.rovia.game.Mystery.isGuest(entity)
                         && !dev.rovia.game.Disasters.isPlaying(entity) && !dev.rovia.game.Lobby.isPlaying(entity)
-                        && !dev.rovia.game.Driftworks.isPlaying(entity));
+                        && !dev.rovia.game.Driftworks.isPlaying(entity)
+                        && !Games.isMiniPlayer(entity) && !Games.isMiniBot(entity));
         PayloadTypeRegistry.playS2C().register(MechPayload.TYPE, MechPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(HangarPayload.TYPE, HangarPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(JoinPayload.TYPE, JoinPayload.CODEC);
@@ -78,6 +79,10 @@ public final class Rovia implements ModInitializer {
                     Battlegrounds.punch(attacker, target);
                     return InteractionResult.SUCCESS;
                 }
+                if (Games.isMiniPlayer(attacker)) {
+                    Games.miniClick(attacker, entity, true);
+                    return InteractionResult.SUCCESS;
+                }
                 if (dev.rovia.game.Driftworks.click(attacker, entity)) {
                     return InteractionResult.SUCCESS;
                 }
@@ -93,7 +98,7 @@ public final class Rovia implements ModInitializer {
         });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) ->
                 player instanceof ServerPlayer clicker && hand == InteractionHand.MAIN_HAND
-                        && (TrashCans.grab(clicker, entity) || LanternHalls.click(clicker, entity)
+                        && (Games.miniClick(clicker, entity, false) || TrashCans.grab(clicker, entity) || LanternHalls.click(clicker, entity)
                                 || dev.rovia.game.Driftworks.click(clicker, entity)
                                 || EggHeist.click(clicker, entity, clicker.isShiftKeyDown()))
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);
@@ -137,6 +142,7 @@ public final class Rovia implements ModInitializer {
                 // Success on the client sends the click to the server, which fires the weapon.
                 if (player instanceof ServerPlayer shooter) {
                     dev.rovia.game.Mystery.useWeapon(shooter);
+                    Games.miniUse(shooter);
                 }
                 return InteractionResult.SUCCESS;
             }

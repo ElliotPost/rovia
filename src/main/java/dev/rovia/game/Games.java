@@ -31,6 +31,44 @@ public final class Games {
     static final BlockPos HEIST_CENTER = new BlockPos(3000, 200, 3400);
     static final BlockPos MECH_CENTER = new BlockPos(2600, 200, 3800);
 
+    /** The games built on MiniGame. */
+    static final List<MiniGame> MINIS = List.of(new Ricochet());
+
+    private static MiniGame mini(String id) {
+        return MINIS.stream().filter(m -> m.id.equals(id)).findFirst().orElse(null);
+    }
+
+    private static MiniGame miniOf(Entity entity) {
+        return MINIS.stream().filter(m -> m.isPlaying(entity)).findFirst().orElse(null);
+    }
+
+    /** A computer character from one of those games. */
+    public static boolean isMiniBot(Entity entity) {
+        return MINIS.stream().anyMatch(m -> m.isBot(entity));
+    }
+
+    public static boolean isMiniPlayer(Entity entity) {
+        return miniOf(entity) != null;
+    }
+
+    public static boolean miniClick(ServerPlayer player, Entity entity, boolean attack) {
+        MiniGame game = miniOf(player);
+        return game != null && game.clicked(player, entity, attack);
+    }
+
+    public static void miniUse(ServerPlayer player) {
+        MiniGame game = miniOf(player);
+        if (game != null) {
+            game.used(player);
+        }
+    }
+
+    public static void joinMini(ServerPlayer player, String id) {
+        enter(player, SaveData.of(player.getUUID()), id);
+        mini(id).join(player, overworld(player));
+        SaveData.save();
+    }
+
     private static final List<Entity> STALE = new ArrayList<>();
     private static long ticks;
 
@@ -38,7 +76,7 @@ public final class Games {
         return Battlegrounds.isFighter(entity) || EggHeist.isPlaying(entity) || MechBattles.isPilot(entity)
                 || LanternHalls.isPlaying(entity)
                 || Mystery.isPlaying(entity) || Disasters.isPlaying(entity) || Lobby.isPlaying(entity)
-                || Driftworks.isPlaying(entity);
+                || Driftworks.isPlaying(entity) || isMiniPlayer(entity);
     }
 
     /** Joins the arena, with the last used fighter when none is named. */
@@ -143,6 +181,9 @@ public final class Games {
             case LOBBY -> joinLobby(player);
             case BOAT -> joinBoat(player);
             default -> {
+                if (mini(game) != null) {
+                    joinMini(player, game);
+                }
             }
         }
     }
@@ -190,6 +231,7 @@ public final class Games {
         Disasters.leave(player);
         Lobby.leave(player);
         Driftworks.leave(player);
+        MINIS.forEach(m -> m.leave(player));
     }
 
     /** Puts a returning player back into the game they logged out of. */
@@ -218,6 +260,8 @@ public final class Games {
             joinArena(player, null);
         } else if (HEIST.equals(game)) {
             joinHeist(player);
+        } else if (mini(game) != null) {
+            joinMini(player, game);
         }
     }
 
@@ -241,6 +285,8 @@ public final class Games {
             Mystery.sendToFloor(player, level);
         } else if (ISLE.equals(game)) {
             Disasters.sendToShore(player, level);
+        } else if (mini(game) != null) {
+            mini(game).sendToStart(player, level);
         }
     }
 
@@ -261,6 +307,7 @@ public final class Games {
         Disasters.tick(server);
         Lobby.tick(server);
         Driftworks.tick(server);
+        MINIS.forEach(m -> m.tick(server));
         server.getPlayerList().getPlayers().forEach(GameBook::keep);
         if (++ticks % 100 == 0) {
             SaveData.save();
@@ -279,6 +326,7 @@ public final class Games {
         Disasters.clear();
         Lobby.clear();
         Driftworks.clear();
+        MINIS.forEach(MiniGame::clear);
         Battlegrounds.clear();
         STALE.clear();
         Props.forgetAll();

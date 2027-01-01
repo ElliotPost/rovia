@@ -44,6 +44,8 @@ public final class SaveData {
         public long boatCoins = 60;
         public int boatBest;
         public int boatFinishes;
+        public int ricochetWins;
+        public int ricochetKills;
     }
 
     private static final class Data {
@@ -109,11 +111,11 @@ public final class SaveData {
     }
 
     public static boolean lobbyBuilt() {
-        return data.lobbyVersion >= 2;
+        return data.lobbyVersion >= 3;
     }
 
     public static void setLobbyBuilt() {
-        data.lobbyVersion = 2;
+        data.lobbyVersion = 3;
         save();
     }
 
