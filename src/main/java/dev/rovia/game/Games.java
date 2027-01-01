@@ -1,8 +1,10 @@
 package dev.rovia.game;
 
+import dev.rovia.net.EternalPayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -71,7 +73,7 @@ public final class Games {
     }
 
     public static void joinMini(ServerPlayer player, String id) {
-        enter(player, SaveData.of(player.getUUID()), id);
+        enter(player, SaveData.real(player.getUUID()), id);
         mini(id).join(player, overworld(player));
         SaveData.save();
     }
@@ -88,8 +90,9 @@ public final class Games {
 
     /** Joins the arena, with the last used fighter when none is named. */
     public static void joinArena(ServerPlayer player, Fighter wanted) {
-        SaveData.PlayerData data = SaveData.of(player.getUUID());
-        Fighter fighter = wanted != null ? wanted : Fighter.valueOf(data.fighter);
+        SaveData.PlayerData data = SaveData.real(player.getUUID());
+        boolean eternal = Eternal.chosen(player);
+        Fighter fighter = eternal ? Fighter.PANEL : wanted != null ? wanted : Fighter.valueOf(data.fighter);
         if (fighter == Fighter.PANEL && !Panel.mayUse(player)) {
             player.sendSystemMessage(Component.literal("Panel is for operators only."));
             if (wanted != null) {
@@ -100,7 +103,9 @@ public final class Games {
         // Someone saved on the old map is moved to the new one.
         boolean alreadyThere = ARENA.equals(data.game) && player.distanceToSqr(Vec3.atCenterOf(ARENA_CENTER)) < 120 * 120;
         enter(player, data, ARENA);
-        data.fighter = fighter.name();
+        if (!eternal) {
+            data.fighter = fighter.name();
+        }
         ServerLevel level = overworld(player);
         if (!SaveData.arenaBuilt()) {
             Arena.build(level, ARENA_CENTER);
@@ -114,7 +119,7 @@ public final class Games {
     }
 
     public static void joinHeist(ServerPlayer player) {
-        SaveData.PlayerData data = SaveData.of(player.getUUID());
+        SaveData.PlayerData data = SaveData.real(player.getUUID());
         enter(player, data, HEIST);
         ServerLevel level = overworld(player);
         if (!SaveData.heistBuilt()) {
@@ -126,7 +131,7 @@ public final class Games {
     }
 
     public static void joinMech(ServerPlayer player) {
-        SaveData.PlayerData data = SaveData.of(player.getUUID());
+        SaveData.PlayerData data = SaveData.real(player.getUUID());
         // Someone saved on the old, smaller map is moved to the new one.
         boolean alreadyThere = MECH.equals(data.game) && player.distanceToSqr(Vec3.atCenterOf(MECH_CENTER)) < 100 * 100;
         enter(player, data, MECH);
@@ -143,14 +148,14 @@ public final class Games {
     }
 
     public static void joinHalls(ServerPlayer player) {
-        SaveData.PlayerData data = SaveData.of(player.getUUID());
+        SaveData.PlayerData data = SaveData.real(player.getUUID());
         enter(player, data, HALLS);
         LanternHalls.join(player, overworld(player));
         SaveData.save();
     }
 
     public static void joinLobby(ServerPlayer player) {
-        SaveData.PlayerData data = SaveData.of(player.getUUID());
+        SaveData.PlayerData data = SaveData.real(player.getUUID());
         enter(player, data, LOBBY);
         data.seenLobby = true;
         Lobby.join(player, overworld(player));
@@ -158,19 +163,19 @@ public final class Games {
     }
 
     public static void joinMystery(ServerPlayer player) {
-        enter(player, SaveData.of(player.getUUID()), MANOR);
+        enter(player, SaveData.real(player.getUUID()), MANOR);
         Mystery.join(player, overworld(player));
         SaveData.save();
     }
 
     public static void joinDisasters(ServerPlayer player) {
-        enter(player, SaveData.of(player.getUUID()), ISLE);
+        enter(player, SaveData.real(player.getUUID()), ISLE);
         Disasters.join(player, overworld(player));
         SaveData.save();
     }
 
     public static void joinBoat(ServerPlayer player) {
-        enter(player, SaveData.of(player.getUUID()), BOAT);
+        enter(player, SaveData.real(player.getUUID()), BOAT);
         Driftworks.join(player, overworld(player));
         SaveData.save();
     }
@@ -178,6 +183,10 @@ public final class Games {
     /** A game picked from the book or the hub. */
     public static void join(ServerPlayer player, String game, int fighter) {
         switch (game) {
+            case "eternal" -> {
+                Eternal.toggle(player);
+                sendEternal(player);
+            }
             case ARENA -> joinArena(player, fighter >= 0 && fighter < Fighter.values().length
                     ? Fighter.values()[fighter] : null);
             case HEIST -> joinHeist(player);
@@ -195,20 +204,31 @@ public final class Games {
         }
     }
 
+    private static void sendEternal(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, EternalPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new EternalPayload(Eternal.isOn(player)));
+        }
+    }
+
     private static void enter(ServerPlayer player, SaveData.PlayerData data, String game) {
         GameBook.stow(player);
         if (data.game == null) {
             data.back = new double[] {player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()};
             data.backDimension = player.level().dimension().identifier().toString();
         }
-        if (data.game != null && !data.game.equals(game)) {
+        boolean eternal = Eternal.chosen(player);
+        // Changing games, or into or out of Eternal Mode, starts afresh.
+        if (data.game != null && (!data.game.equals(game) || eternal != SaveData.boosted(player.getUUID()))) {
             stop(player);
         }
         data.game = game;
+        if (eternal) {
+            SaveData.boost(player.getUUID());
+        }
     }
 
     public static void leave(ServerPlayer player) {
-        SaveData.PlayerData data = SaveData.of(player.getUUID());
+        SaveData.PlayerData data = SaveData.real(player.getUUID());
         // In a world that starts in the lobby, leaving a game goes back there; leaving the lobby
         // goes out into the world.
         if (SaveData.lobbyWorld() && data.game != null && !data.game.equals(LOBBY)) {
@@ -239,16 +259,18 @@ public final class Games {
         Lobby.leave(player);
         Driftworks.leave(player);
         MINIS.forEach(m -> m.leave(player));
+        SaveData.unboost(player.getUUID());
     }
 
     /** Puts a returning player back into the game they logged out of. */
     public static void resume(ServerPlayer player) {
-        String game = SaveData.of(player.getUUID()).game;
+        String game = SaveData.real(player.getUUID()).game;
         // Anything a mech left on a player who logged out is taken off first.
+        sendEternal(player);
         MechBattles.strip(player);
         GameBook.disarm(player);
         if (game == null) {
-            if (SaveData.lobbyWorld() && !SaveData.of(player.getUUID()).seenLobby) {
+            if (SaveData.lobbyWorld() && !SaveData.real(player.getUUID()).seenLobby) {
                 joinLobby(player);
             }
         } else if (BOAT.equals(game)) {
@@ -273,7 +295,7 @@ public final class Games {
     }
 
     public static void respawn(ServerPlayer player) {
-        String game = SaveData.of(player.getUUID()).game;
+        String game = SaveData.real(player.getUUID()).game;
         ServerLevel level = overworld(player);
         if (ARENA.equals(game)) {
             teleport(player, level, ARENA_CENTER.getX() + 0.5, ARENA_CENTER.getY() + 1, ARENA_CENTER.getZ() + 0.5);

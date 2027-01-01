@@ -10,6 +10,8 @@ import net.minecraft.network.chat.Component;
 
 /** What the game book opens: the games, and the fighters once Battlegrounds is picked. */
 public final class GamesScreen extends Screen {
+    /** As last heard from the server. */
+    static boolean eternal;
     private boolean choosingFighter;
 
     public GamesScreen() {
@@ -50,7 +52,9 @@ public final class GamesScreen extends Screen {
                 }
             });
         }
-        add("Close", width / 2 - 60, height - 34, 120, this::onClose);
+        add(eternalLabel(), width / 2 - 154, height - 34, 152,
+                () -> ClientPlayNetworking.send(new JoinPayload("eternal", -1)));
+        add("Close", width / 2 + 2, height - 34, 152, this::onClose);
     }
 
     private void add(String label, int x, int y, int buttonWidth, Runnable action) {
@@ -75,6 +79,18 @@ public final class GamesScreen extends Screen {
         graphics.drawCenteredString(font, choosingFighter ? "Choose your fighter" : "Choose a game",
                 width / 2, 38, Ui.ACCENT_SOFT);
         graphics.drawCenteredString(font, "/rovia leave quits a game", width / 2, height - 48, Ui.MUTED);
+    }
+
+    private static String eternalLabel() {
+        return eternal ? "Eternal Mode: ON" : "Eternal Mode: off";
+    }
+
+    /** The server's answer to the button. */
+    static void eternalChanged(boolean on, Screen open) {
+        eternal = on;
+        if (open instanceof GamesScreen games) {
+            games.rebuildWidgets();
+        }
     }
 
     @Override

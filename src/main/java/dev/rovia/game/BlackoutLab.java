@@ -203,7 +203,8 @@ final class BlackoutLab extends MiniGame {
         }
         running = true;
         // The survivors get a head start.
-        wardenFrom = now + 120;
+        // An eternal Warden needs no head start.
+        wardenFrom = untouchable(warden) ? now : now + 120;
     }
 
     private Vec3 where(Person person) {
@@ -275,7 +276,7 @@ final class BlackoutLab extends MiniGame {
                 if (hacked() < NEEDED) {
                     say(player, "No power yet. Hack " + (NEEDED - hacked()) + " more.");
                 } else {
-                    openingExit(level, exit, 25);
+                    openingExit(level, exit, Eternal.in(player) ? 100 : 25);
                 }
             }
         }
@@ -301,6 +302,9 @@ final class BlackoutLab extends MiniGame {
     }
 
     private void knockDown(ServerLevel level, Person person) {
+        if (untouchable(person)) {
+            return;
+        }
         person.state = State.DOWN;
         person.hacking = null;
         person.frost = 240;
@@ -312,6 +316,10 @@ final class BlackoutLab extends MiniGame {
         }
         sound(level, where(person), SoundEvents.PLAYER_HURT, 0.6f);
         tell(person.name + " is down!");
+    }
+
+    private static boolean untouchable(Person person) {
+        return person.player != null && SaveData.boosted(person.player);
     }
 
     private void pickUp(Person person) {
@@ -465,7 +473,7 @@ final class BlackoutLab extends MiniGame {
             if (where(person).distanceTo(t.at) > 2.8 || t.progress >= HACK_TICKS) {
                 person.hacking = null;
             } else {
-                t.progress++;
+                t.progress = untouchable(person) ? HACK_TICKS : t.progress + 1;
                 if (t.progress % 22 == 0) {
                     t.box.setCustomName(net.minecraft.network.chat.Component.literal(
                             "Terminal " + t.progress * 100 / HACK_TICKS + "%"));
@@ -546,8 +554,8 @@ final class BlackoutLab extends MiniGame {
                 }
             }
         } else {
-            Person prey = people.stream().filter(p -> p != warden && (p.state == State.FREE || p.state == State.DOWN))
-                    .min(Comparator.comparingDouble(p -> where(p).distanceTo(me))).orElse(null);
+            Person prey = people.stream().filter(p -> p != warden && (p.state == State.FREE || p.state == State.DOWN)
+                    && !untouchable(p)).min(Comparator.comparingDouble(p -> where(p).distanceTo(me))).orElse(null);
             if (prey != null) {
                 goal = where(prey);
                 if (me.distanceTo(goal) < 2.2 && now >= readyAt) {

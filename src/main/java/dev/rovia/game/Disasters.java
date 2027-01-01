@@ -100,6 +100,7 @@ public final class Disasters {
     private static Isle isle = Isle.MEADOW;
 
     private static final class Survivor {
+        boolean eternal;
         float health = 100;
         boolean alive;
         double fallFrom;
@@ -138,6 +139,7 @@ public final class Disasters {
         Survivor survivor = PLAYERS.computeIfAbsent(player.getUUID(), id -> new Survivor());
         survivor.alive = phase != Phase.STRIKING;
         survivor.health = 100;
+        survivor.eternal = Eternal.in(player);
         survivor.fallFrom = CENTER.getY() + 1;
         GameBook.stow(player);
         if (survivor.alive) {
@@ -438,7 +440,9 @@ public final class Disasters {
     }
 
     private static void hurt(Survivor survivor, float amount) {
-        survivor.health -= amount;
+        if (!survivor.eternal) {
+            survivor.health -= amount;
+        }
     }
 
     private static void strike(ServerLevel level, List<ServerPlayer> players) {

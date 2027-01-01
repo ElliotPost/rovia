@@ -196,6 +196,7 @@ final class IronbarYard extends MiniGame {
         Inmate me = new Inmate();
         me.player = player.getUUID();
         me.name = player.getScoreboardName();
+        me.keycard = me.cutters = Eternal.in(player);
         inmates.add(me);
         sendToStart(player, level);
         chat(player, "Ironbar Yard. Prisoners: pickpocket a keycard from behind a guard, take cutters from the locker"
@@ -255,8 +256,7 @@ final class IronbarYard extends MiniGame {
         SaveData.PlayerData data = SaveData.of(player.getUUID());
         if (entity == asPrisoner || entity == asGuard) {
             me.guard = entity == asGuard;
-            me.keycard = false;
-            me.cutters = false;
+            me.keycard = me.cutters = Eternal.in(player);
             me.wanted = 0;
             send(player, level, me.guard ? spot(-14, 1, 4) : spot(-16, 1, -12), me.guard ? -90 : 0);
             title(player, me.guard ? "§9GUARD" : "§6PRISONER", me.guard ? "Keep them in" : "Get out");
@@ -272,7 +272,7 @@ final class IronbarYard extends MiniGame {
                     data.ironbarMoney += 20;
                     say(player, "Arrested " + other.name + "  +$20");
                 } else {
-                    data.ironbarMoney = Math.max(0, data.ironbarMoney - 10);
+                    data.ironbarMoney = Math.max(0, data.ironbarMoney - (Eternal.in(player) ? 0 : 10));
                     say(player, other.name + " wasn't doing anything wrong  -$10");
                 }
             }
@@ -326,6 +326,9 @@ final class IronbarYard extends MiniGame {
     }
 
     private void arrest(ServerLevel level, Inmate prisoner) {
+        if (prisoner.player != null && SaveData.boosted(prisoner.player)) {
+            return;
+        }
         prisoner.wanted = 0;
         prisoner.cutters = false;
         prisoner.keycard = false;
@@ -371,8 +374,7 @@ final class IronbarYard extends MiniGame {
             }
         }
         prisoner.wanted = 0;
-        prisoner.cutters = false;
-        prisoner.keycard = false;
+        prisoner.cutters = prisoner.keycard = prisoner.player != null && SaveData.boosted(prisoner.player);
         prisoner.breaking = false;
     }
 
@@ -440,6 +442,7 @@ final class IronbarYard extends MiniGame {
                 Vec3 at = i.bot != null ? i.bot.pos() : server.getPlayerList().getPlayer(i.player) == null ? null
                         : server.getPlayerList().getPlayer(i.player).position();
                 if (at != null && at.distanceTo(me) < 13 && (i.wanted > 0 || restricted(at) && i.player != null)
+                        && !(i.player != null && SaveData.boosted(i.player))
                         && (suspect == null || at.distanceTo(me) < 8)) {
                     suspect = i;
                 }

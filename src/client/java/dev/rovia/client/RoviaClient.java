@@ -59,6 +59,8 @@ public final class RoviaClient implements ClientModInitializer {
         // Right clicking the book opens the game list.
         UseItemCallback.EVENT.register((player, level, hand) -> openBook(player, level, hand));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> openBook(player, level, hand));
+        ClientPlayNetworking.registerGlobalReceiver(dev.rovia.net.EternalPayload.TYPE, (payload, context) ->
+                GamesScreen.eternalChanged(payload.on(), context.client().screen));
         ClientPlayNetworking.registerGlobalReceiver(StatePayload.TYPE, (payload, context) -> state = payload);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             state = StatePayload.NONE;

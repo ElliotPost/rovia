@@ -11,6 +11,8 @@ public final class FighterState {
 
     public final Fighter fighter;
     public boolean blocking;
+    /** No cooldowns and a full meter. */
+    public boolean unlimited;
     private final long[] moveReadyAt = new long[4];
     private long nextPunchAt;
     private long comboEndsAt;
@@ -34,11 +36,11 @@ public final class FighterState {
     }
 
     public Move useMove(int slot, long now) {
-        if (blocking || slot < 0 || slot >= moveReadyAt.length || now < moveReadyAt[slot]) {
+        if (blocking || slot < 0 || slot >= moveReadyAt.length || (now < moveReadyAt[slot] && !unlimited)) {
             return null;
         }
         Move move = fighter.moves.get(slot);
-        moveReadyAt[slot] = now + move.cooldownTicks();
+        moveReadyAt[slot] = unlimited ? now : now + move.cooldownTicks();
         return move;
     }
 
@@ -51,7 +53,7 @@ public final class FighterState {
     }
 
     public boolean useDash(long now) {
-        if (blocking || now < dashReadyAt) {
+        if (blocking || (now < dashReadyAt && !unlimited)) {
             return false;
         }
         dashReadyAt = now + DASH_COOLDOWN;
@@ -65,7 +67,7 @@ public final class FighterState {
 
     /** Panel's ultimate is always ready. */
     public int meter() {
-        return fighter == Fighter.PANEL ? FULL_METER : meter;
+        return fighter == Fighter.PANEL || unlimited ? FULL_METER : meter;
     }
 
     public int ticksLeft(int slot, long now) {

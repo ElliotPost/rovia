@@ -119,6 +119,9 @@ public final class Driftworks {
         if (data.boat == null) {
             starterRaft(data);
         }
+        if (Eternal.in(player)) {
+            java.util.Arrays.fill(data.boatStock, 999);
+        }
         Builder map = map(level, captain);
         buildRiver(map, captain.lane);
         buildDock(map);
@@ -417,7 +420,7 @@ public final class Driftworks {
             Piece piece = new Piece();
             piece.at = at.clone();
             piece.material = Material.values()[at[3]];
-            piece.health = piece.material.toughness;
+            piece.health = Eternal.in(player) ? 1_000_000 : piece.material.toughness;
             level.setBlock(base.offset(at[0], at[1], at[2]), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             piece.display = Props.block(level, position(base, captain, piece), piece.material.block, 0f, 1f, 1f, 1f);
             captain.pieces.add(piece);

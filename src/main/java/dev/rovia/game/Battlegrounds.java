@@ -39,7 +39,9 @@ public final class Battlegrounds {
 
     /** Starts fighting; Games has already put the player in the arena. */
     static void join(ServerPlayer player, Fighter fighter) {
-        FIGHTERS.put(player.getUUID(), new FighterState(fighter));
+        FighterState state = new FighterState(fighter);
+        state.unlimited = Eternal.in(player);
+        FIGHTERS.put(player.getUUID(), state);
         sync(player);
         player.sendSystemMessage(Component.literal("You are now " + fighter.title
                 + ". Left click to combo, switch slots 1-4 to use moves, G ultimate, R dash, hold Left Alt to block."

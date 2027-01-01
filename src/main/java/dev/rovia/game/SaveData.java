@@ -56,6 +56,10 @@ public final class SaveData {
         public int emberNight;
         public int emberBest;
         public int emberWins;
+        /** Camp upgrades as bits, outposts built, and which campers are home as bits. */
+        public int emberBuilt;
+        public int emberOutposts;
+        public int emberKids;
     }
 
     private static final class Data {
@@ -73,10 +77,12 @@ public final class SaveData {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Data data = new Data();
     private static Path file;
+    private static final Map<UUID, PlayerData> BOOSTED = new HashMap<>();
 
     public static void load(MinecraftServer server) {
         file = server.getWorldPath(LevelResource.ROOT).resolve("rovia.json");
         data = new Data();
+        BOOSTED.clear();
         if (!Files.exists(file)) {
             // Only a brand new world; adding the mod to an old one leaves its players where they are.
             data.lobbyWorld = server.overworld().getGameTime() < 200;
@@ -112,8 +118,31 @@ public final class SaveData {
         }
     }
 
+    /** Progress as the games see it: the throwaway copy while in Eternal Mode. */
     public static PlayerData of(UUID player) {
+        PlayerData boosted = BOOSTED.get(player);
+        return boosted != null ? boosted : real(player);
+    }
+
+    /** What is actually kept, including which game the player is in. */
+    static PlayerData real(UUID player) {
         return data.players.computeIfAbsent(player.toString(), id -> new PlayerData());
+    }
+
+    static void boost(UUID player) {
+        BOOSTED.computeIfAbsent(player, id -> {
+            PlayerData copy = GSON.fromJson(GSON.toJson(real(id)), PlayerData.class);
+            Eternal.max(copy);
+            return copy;
+        });
+    }
+
+    static void unboost(UUID player) {
+        BOOSTED.remove(player);
+    }
+
+    static boolean boosted(UUID player) {
+        return BOOSTED.containsKey(player);
     }
 
     public static boolean lobbyWorld() {

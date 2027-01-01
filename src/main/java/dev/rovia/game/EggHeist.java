@@ -86,7 +86,7 @@ public final class EggHeist {
             int plot = freePlot(data.plot);
             if (plot < 0) {
                 player.sendSystemMessage(Component.literal("All four nests are taken. Try again later."));
-                data.game = null;
+                SaveData.real(player.getUUID()).game = null;
                 return;
             }
             data.plot = plot;
@@ -172,7 +172,8 @@ public final class EggHeist {
     private static boolean shielded(int plot) {
         UUID owner = ownerOf(plot);
         Long from = owner == null ? null : SHIELD_FROM.get(owner);
-        return from != null && now - from < SHIELD_TICKS;
+        // An eternal nest is never unguarded.
+        return owner != null && SaveData.boosted(owner) || from != null && now - from < SHIELD_TICKS;
     }
 
     private static void setEgg(ServerLevel level, int plot, int pad, EggType type) {

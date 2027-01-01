@@ -34,8 +34,40 @@ final class Emberwood extends MiniGame {
     private static final int DAY = 1200;
     private static final int NIGHT = 900;
     private static final int GOAL = 99;
-    private static final int CHOPS = 4;
     private static final String[] LOST = {"Poppy", "Arlo", "June", "Felix"};
+    private static final int CHOPS = 4;
+    private static final int WALL = 10;
+
+    static final int OUTPOSTS = 4;
+    private static final int[][] OUTPOST_AT = {{28, 0}, {-28, 0}, {0, -28}, {0, 28}};
+    private static final double OUTPOST_LIGHT = 6;
+    private static final int[][] TENT_AT = {{-7, -7}, {7, -7}, {-7, 7}, {7, 7}};
+    private static final Block[] TENT_COLOURS = {Blocks.RED_WOOL, Blocks.BLUE_WOOL, Blocks.YELLOW_WOOL,
+        Blocks.GREEN_WOOL};
+    private static final int[][] GATES = {{0, WALL}, {WALL, 0}, {-WALL, 0}};
+    static final int ALL_KIDS = (1 << LOST.length) - 1;
+
+    private enum Upgrade {
+        WALLS("Walls", 40),
+        OUTPOST("Outpost", 30),
+        FARMER("Wood farmer", 50),
+        IRON_AXE("Iron axe", 20),
+        FLASHLIGHT("Flashlight", 25);
+
+        final String title;
+        final int cost;
+
+        Upgrade(String title, int cost) {
+            this.title = title;
+            this.cost = cost;
+        }
+
+        int bit() {
+            return 1 << ordinal();
+        }
+    }
+
+    static final int EVERYTHING = (1 << 5) - 1;
 
     private static final class Camper {
         float health = 100;
@@ -84,6 +116,12 @@ final class Emberwood extends MiniGame {
     private int wood;
     private float fuel;
     private int campLevel;
+    /** Bits of the Upgrade values that are in place. */
+    private int built;
+    private int outposts;
+    private final Interaction[] signs = new Interaction[Upgrade.values().length];
+    private final boolean[] gateOpen = new boolean[GATES.length];
+    private Vec3 scaredFrom = Vec3.ZERO;
     /** The world's clock before the forest borrowed it. */
     private long clockBefore = -1;
 
@@ -114,7 +152,12 @@ final class Emberwood extends MiniGame {
             for (int gz = -HALF + 4; gz <= HALF - 4; gz += 6) {
                 int x = gx + forest.nextInt(3) - 1;
                 int z = gz + forest.nextInt(3) - 1;
-                if (x * x + z * z < 121 || forest.nextInt(5) == 0) {
+                int cx = x;
+                int cz = z;
+                boolean camp = Math.max(Math.abs(x), Math.abs(z)) <= WALL + 3;
+                boolean clearing = java.util.Arrays.stream(OUTPOST_AT)
+                        .anyMatch(o -> Math.abs(cx - o[0]) <= 5 && Math.abs(cz - o[1]) <= 5);
+                if (camp || clearing || forest.nextInt(5) == 0) {
                     continue;
                 }
                 Tree tree = new Tree();
@@ -155,7 +198,10 @@ final class Emberwood extends MiniGame {
     protected void welcome(ServerPlayer player, ServerLevel level) {
         if (fire == null) {
             // Carry on from the best camp you have saved.
-            nights = SaveData.of(player.getUUID()).emberNight;
+            SaveData.PlayerData saved = SaveData.of(player.getUUID());
+            nights = saved.emberNight;
+            built = saved.emberBuilt;
+            outposts = saved.emberOutposts;
             fire = button(level, spot(0, 1, 0), 1.4f, 1.4f, "Campfire");
             wood = 0;
             fuel = 70;
@@ -170,21 +216,41 @@ final class Emberwood extends MiniGame {
             for (int i = 0; i < LOST.length; i++) {
                 double a = i * Math.PI / 2 + RANDOM.nextDouble();
                 Child child = new Child();
-                child.bot = spawnBot(level, "§eLost " + LOST[i],
-                        spot(Math.round(Math.cos(a) * (24 + i * 4)), 1, Math.round(Math.sin(a) * (24 + i * 4))));
+                child.safe = (saved.emberKids & 1 << i) != 0;
+                child.bot = spawnBot(level, child.safe ? "§a" + LOST[i] : "§eLost " + LOST[i],
+                        child.safe ? seat(i) : spot(Math.round(Math.cos(a) * (24 + i * 4)), 1,
+                                Math.round(Math.sin(a) * (24 + i * 4))));
                 var size = child.bot.body.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
                 if (size != null) {
                     size.setBaseValue(0.7);
                 }
                 children.add(child);
+                if (child.safe) {
+                    face(child.bot, spot(0, 1, 0));
+                    tent(level, i);
+                }
+            }
+            if (saved.emberKids == ALL_KIDS) {
+                bigTent(level);
+            }
+            camp(level);
+            if (Eternal.in(player)) {
+                wood = 9999;
+                fuel = 100;
+                campLevel = 4;
             }
         }
-        campers.put(player.getUUID(), new Camper());
-        GameBook.arm(player, new ItemStack(Items.STONE_AXE), "Camp Axe");
+        Camper fresh = new Camper();
+        if (Eternal.in(player)) {
+            fresh.berries = 99;
+        }
+        campers.put(player.getUUID(), fresh);
+        kit(player);
         sendToStart(player, level);
         chat(player, "Emberwood. Survive " + GOAL + " nights. Punch trees for wood and feed the fire. Click bushes for"
                 + " berries, right click to eat. Click a lost camper and walk them home: each one makes every night count"
-                + " for more. At night stay in the firelight; the Hollow fears it.");
+                + " for more. At night stay in the firelight; the Hollow fears it. Spend wood on the signs by the"
+                + " south gate to upgrade the camp.");
     }
 
     @Override
@@ -210,7 +276,168 @@ final class Emberwood extends MiniGame {
         bushes.clear();
         fire = null;
         hollow = null;
+        java.util.Arrays.fill(gateOpen, false);
         night = false;
+    }
+
+    // ---- the camp ----
+
+    private boolean has(Upgrade upgrade) {
+        return (built & upgrade.bit()) != 0;
+    }
+
+    private void kit(ServerPlayer player) {
+        boolean iron = has(Upgrade.IRON_AXE);
+        GameBook.arm(player, new ItemStack(iron ? Items.IRON_AXE : Items.STONE_AXE), iron ? "Iron Axe" : "Camp Axe");
+        if (has(Upgrade.FLASHLIGHT)) {
+            GameBook.put(player, 1, new ItemStack(Items.SPYGLASS), "Flashlight (hold it)");
+        }
+    }
+
+    /** Builds whatever has been paid for, and puts up the signs for the rest. */
+    private void camp(ServerLevel level) {
+        Builder b = new Builder(level, center);
+        if (has(Upgrade.WALLS)) {
+            for (int i = -WALL; i <= WALL; i++) {
+                for (int[] at : new int[][] {{i, -WALL}, {i, WALL}, {-WALL, i}, {WALL, i}}) {
+                    boolean gate = java.util.Arrays.stream(GATES).anyMatch(
+                            g -> Math.abs(at[0] - g[0]) <= 1 && Math.abs(at[1] - g[1]) <= 1);
+                    if (!gate) {
+                        b.fill(at[0], 1, at[1], at[0], 2, at[1], Blocks.SPRUCE_LOG);
+                        b.set(at[0], 3, at[1], i % 4 == 0 ? Blocks.LANTERN : Blocks.SPRUCE_FENCE);
+                    }
+                }
+            }
+            java.util.Arrays.fill(gateOpen, true);
+            gates(level);
+        }
+        for (int i = 0; i < outposts; i++) {
+            outpost(b, OUTPOST_AT[i][0], OUTPOST_AT[i][1]);
+        }
+        if (has(Upgrade.FARMER)) {
+            b.set(7, 1, -2, Blocks.BLAST_FURNACE);
+            b.set(7, 2, -2, Blocks.STONECUTTER);
+            b.set(7, 1, -3, Blocks.SPRUCE_LOG);
+            b.set(7, 1, -1, Blocks.BARREL);
+        }
+        for (Upgrade upgrade : Upgrade.values()) {
+            int i = upgrade.ordinal();
+            remove(signs[i]);
+            signs[i] = button(level, spot(-4 + i * 2, 1, 7), 0.8f, i % 2 == 0 ? 0.8f : 1.7f, label(upgrade));
+        }
+    }
+
+    private static void outpost(Builder b, int x, int z) {
+        b.fill(x - 2, 0, z - 2, x + 2, 0, z + 2, Blocks.SPRUCE_PLANKS);
+        for (int dx = -2; dx <= 2; dx += 4) {
+            for (int dz = -2; dz <= 2; dz += 4) {
+                b.fill(x + dx, 1, z + dz, x + dx, 3, z + dz, Blocks.SPRUCE_FENCE);
+            }
+        }
+        b.fill(x - 2, 4, z - 2, x + 2, 4, z + 2, Blocks.SPRUCE_SLAB);
+        b.set(x, 4, z, Blocks.SEA_LANTERN);
+        b.fill(x - 1, 5, z - 1, x + 1, 5, z + 1, Blocks.SPRUCE_FENCE);
+        b.set(x, 5, z, Blocks.LANTERN);
+    }
+
+    private String label(Upgrade upgrade) {
+        if (upgrade == Upgrade.OUTPOST) {
+            return outposts >= OUTPOSTS ? "All outposts built"
+                    : "Outpost " + upgrade.cost + " wood (" + outposts + "/" + OUTPOSTS + ")";
+        }
+        return has(upgrade) ? upgrade.title + " (done)" : upgrade.title + " " + upgrade.cost + " wood";
+    }
+
+    private void buy(ServerPlayer player, ServerLevel level, Upgrade upgrade) {
+        if (upgrade == Upgrade.OUTPOST ? outposts >= OUTPOSTS : has(upgrade)) {
+            say(player, "Already built");
+            return;
+        }
+        if (wood < upgrade.cost) {
+            say(player, upgrade.title + " needs " + upgrade.cost + " wood. You have " + wood + ".");
+            return;
+        }
+        wood -= upgrade.cost;
+        if (upgrade == Upgrade.OUTPOST) {
+            outposts++;
+            tell("An outpost is lit " + (outposts == 1 ? "east" : outposts == 2 ? "west" : outposts == 3 ? "north"
+                    : "south") + " of camp.");
+        } else {
+            built |= upgrade.bit();
+            tell(upgrade.title + " built.");
+        }
+        sound(level, player.position(), SoundEvents.ANVIL_USE, 1.2f);
+        camp(level);
+        for (ServerPlayer each : online()) {
+            kit(each);
+            SaveData.PlayerData data = SaveData.of(each.getUUID());
+            data.emberBuilt = built;
+            data.emberOutposts = outposts;
+        }
+        SaveData.save();
+    }
+
+    /** Gates open for players and the campers following them, and shut behind them. */
+    private void gates(ServerLevel level) {
+        Builder b = new Builder(level, center);
+        // A camper being walked home may trail far behind, so the gates stay open for the whole trip.
+        boolean escorting = children.stream().anyMatch(c -> !c.safe && c.follows != null);
+        for (int i = 0; i < GATES.length; i++) {
+            int x = GATES[i][0];
+            int z = GATES[i][1];
+            Vec3 at = spot(x, 1, z);
+            boolean open = escorting || online().stream().anyMatch(p -> p.position().distanceTo(at) < 3.5);
+            if (open != gateOpen[i]) {
+                gateOpen[i] = open;
+                int ax = z == 0 ? 0 : 1;
+                int az = 1 - ax;
+                for (int side = -1; side <= 1; side++) {
+                    for (int y = 1; y <= 2; y++) {
+                        b.set(x + side * ax, y, z + side * az, open ? Blocks.AIR : Blocks.IRON_BARS);
+                    }
+                }
+                sound(level, at, open ? SoundEvents.FENCE_GATE_OPEN : SoundEvents.FENCE_GATE_CLOSE, 0.8f);
+            }
+        }
+    }
+
+    private Vec3 seat(int child) {
+        int[] tent = TENT_AT[child];
+        return spot(tent[0], 1, tent[1] - Integer.signum(tent[1]) * 2.4);
+    }
+
+    /** A little A-frame, its mouth towards the fire. */
+    private void tent(ServerLevel level, int child) {
+        Builder b = new Builder(level, center);
+        int x = TENT_AT[child][0];
+        int z = TENT_AT[child][1];
+        Block wool = TENT_COLOURS[child];
+        for (int dz = -1; dz <= 1; dz++) {
+            b.set(x - 1, 1, z + dz, wool);
+            b.set(x + 1, 1, z + dz, wool);
+            b.set(x, 2, z + dz, wool);
+        }
+        b.set(x, 1, z + Integer.signum(z), wool);
+        b.set(x, 1, z, Blocks.WHITE_CARPET);
+    }
+
+    /** Yours, once everyone is home. */
+    private void bigTent(ServerLevel level) {
+        Builder b = new Builder(level, center);
+        for (int z = -9; z <= -6; z++) {
+            for (int x = -3; x <= 3; x++) {
+                int roof = 4 - Math.abs(x);
+                b.set(x, roof, z, x % 2 == 0 ? Blocks.ORANGE_WOOL : Blocks.WHITE_WOOL);
+                if (z == -9) {
+                    b.fill(x, 1, z, x, roof, z, Blocks.WHITE_WOOL);
+                } else if (roof > 1) {
+                    b.set(x, 1, z, Blocks.RED_CARPET);
+                }
+            }
+        }
+        b.set(0, 3, -8, Blocks.LANTERN);
+        b.set(-1, 1, -8, Blocks.BARREL);
+        b.set(1, 1, -8, Blocks.CRAFTING_TABLE);
     }
 
     private void bush(ServerLevel level) {
@@ -218,7 +445,7 @@ final class Emberwood extends MiniGame {
             int x = RANDOM.nextInt(HALF * 2 - 6) - HALF + 3;
             int z = RANDOM.nextInt(HALF * 2 - 6) - HALF + 3;
             BlockPos pos = center.offset(x, 1, z);
-            if (x * x + z * z > 100 && level.isEmptyBlock(pos)) {
+            if (Math.max(Math.abs(x), Math.abs(z)) > WALL + 2 && level.isEmptyBlock(pos)) {
                 Bush bush = new Bush();
                 bush.pos = pos;
                 level.setBlock(pos, Blocks.FLOWERING_AZALEA.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -242,11 +469,12 @@ final class Emberwood extends MiniGame {
             int y = pos.getY() - center.getY();
             if (tree.standing && pos.getX() == center.getX() + tree.x && pos.getZ() == center.getZ() + tree.z
                     && y >= 1 && y <= 5) {
-                camper.readyAt = now + 8;
+                boolean iron = has(Upgrade.IRON_AXE);
+                camper.readyAt = now + (iron ? 5 : 8);
                 sound(level, Vec3.atCenterOf(pos), SoundEvents.WOOD_BREAK, 0.9f);
                 level.sendParticles(ParticleTypes.CRIT, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.4,
                         0.2, 0.4, 0.1);
-                if (++tree.chops >= CHOPS) {
+                if (++tree.chops >= (iron ? CHOPS / 2 : CHOPS)) {
                     fell(level, tree);
                     wood += 3;
                     say(player, "+3 wood");
@@ -276,6 +504,12 @@ final class Emberwood extends MiniGame {
         Camper camper = campers.get(player.getUUID());
         if (camper == null) {
             return true;
+        }
+        for (Upgrade upgrade : Upgrade.values()) {
+            if (entity == signs[upgrade.ordinal()]) {
+                buy(player, level, upgrade);
+                return true;
+            }
         }
         if (entity == fire) {
             if (wood == 0) {
@@ -357,7 +591,41 @@ final class Emberwood extends MiniGame {
     }
 
     private boolean lit(Vec3 at) {
-        return at.subtract(spot(0, 1, 0)).horizontalDistance() < light();
+        if (at.subtract(spot(0, 1, 0)).horizontalDistance() < light()) {
+            return true;
+        }
+        for (int i = 0; i < outposts; i++) {
+            if (at.subtract(spot(OUTPOST_AT[i][0], 1, OUTPOST_AT[i][1])).horizontalDistance() < OUTPOST_LIGHT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The beam while the flashlight is in hand. It drives the Hollow off. */
+    private void shine(ServerLevel level, ServerPlayer player) {
+        if (!has(Upgrade.FLASHLIGHT) || !player.getMainHandItem().is(Items.SPYGLASS)) {
+            return;
+        }
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        if (now % 2 == 0) {
+            for (double d = 2; d < 12; d += 2) {
+                Vec3 at = eye.add(look.scale(d));
+                level.sendParticles(ParticleTypes.END_ROD, at.x, at.y - 0.3, at.z, 1, d * 0.03, d * 0.03, d * 0.03, 0);
+            }
+        }
+        if (hollow == null) {
+            return;
+        }
+        Vec3 to = hollow.pos().add(0, 1.4, 0).subtract(eye);
+        if (to.length() < 18 && to.normalize().dot(look) > 0.93 && player.hasLineOfSight(hollow.body)) {
+            if (now >= scaredUntil) {
+                sound(level, hollow.pos(), SoundEvents.PHANTOM_HURT, 0.5f);
+            }
+            scaredUntil = now + 60;
+            scaredFrom = player.position();
+        }
     }
 
     private void dawn(ServerLevel level) {
@@ -392,6 +660,9 @@ final class Emberwood extends MiniGame {
                 SaveData.PlayerData data = SaveData.of(player.getUUID());
                 data.emberWins++;
                 data.emberNight = 0;
+                data.emberBuilt = 0;
+                data.emberOutposts = 0;
+                data.emberKids = 0;
             }
             nights = 0;
         }
@@ -431,7 +702,19 @@ final class Emberwood extends MiniGame {
             level.getEntitiesOfClass(Monster.class, new AABB(center).inflate(HALF + 4, 20, HALF + 4))
                     .forEach(Entity::discard);
         }
-        fuel = Math.max(0, fuel - (night ? 0.045f : 0.015f));
+        boolean eternal = online().stream().anyMatch(Eternal::in);
+        fuel = eternal ? 100 : Math.max(0, fuel - (night ? 0.045f : 0.015f));
+        if (has(Upgrade.WALLS) && now % 5 == 0) {
+            gates(level);
+        }
+        if (has(Upgrade.FARMER) && now % 20 == 0) {
+            wood++;
+            Vec3 saw = spot(7, 2.8, -2);
+            level.sendParticles(ParticleTypes.CRIT, saw.x, saw.y, saw.z, 6, 0.2, 0.1, 0.2, 0.1);
+            if (now % 40 == 0) {
+                sound(level, saw, SoundEvents.UI_STONECUTTER_TAKE_RESULT, 0.9f);
+            }
+        }
         boolean burning = fuel > 0;
         if (now % 10 == 0) {
             var state = level.getBlockState(center.above());
@@ -442,6 +725,12 @@ final class Emberwood extends MiniGame {
                 }
             }
             // The edge of the light, marked in sparks.
+            for (int i = 0; i < outposts * 8; i++) {
+                double a = i % 8 * Math.PI / 4 + now * 0.003;
+                Vec3 at = spot(OUTPOST_AT[i / 8][0] + Math.cos(a) * OUTPOST_LIGHT, 1.1,
+                        OUTPOST_AT[i / 8][1] + Math.sin(a) * OUTPOST_LIGHT);
+                level.sendParticles(ParticleTypes.SMALL_FLAME, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+            }
             for (int i = 0; burning && i < 24; i++) {
                 double a = i * Math.PI / 12 + now * 0.003;
                 Vec3 at = spot(Math.cos(a) * light(), 1.1, Math.sin(a) * light());
@@ -454,11 +743,13 @@ final class Emberwood extends MiniGame {
             if (camper == null) {
                 continue;
             }
-            camper.hunger = Math.max(0, camper.hunger - 0.03f);
+            camper.hunger = Eternal.in(player) ? 100 : Math.max(0, camper.hunger - 0.03f);
+            shine(level, player);
             if (camper.hunger <= 0 && now % 40 == 0) {
                 hurt(level, player, 5);
             }
-            if (night && !lit(player.position()) && now % 20 == 0) {
+            if (night && !lit(player.position()) && now % 20 == 0 && !Eternal.in(player)
+                    && !(has(Upgrade.FLASHLIGHT) && player.getMainHandItem().is(Items.SPYGLASS))) {
                 player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 45, 0, false, false, false));
             }
             if (now % 5 == 0) {
@@ -486,9 +777,24 @@ final class Emberwood extends MiniGame {
                 child.safe = true;
                 child.bot.body.setCustomName(Component.literal("§a" + child.bot.body.getCustomName().getString()
                         .replace("§eLost ", "")));
-                Vec3 seat = spot(-3 + children.indexOf(child) * 2, 1, -3);
+                int index = children.indexOf(child);
+                Vec3 seat = seat(index);
                 child.bot.body.teleportTo(seat.x, seat.y, seat.z);
-                tell("A camper is safe. Each night now counts for more.");
+                face(child.bot, spot(0, 1, 0));
+                tent(level, index);
+                tell("A camper is safe, with a tent of their own. Each night now counts for more.");
+                int home = 0;
+                for (int i = 0; i < children.size(); i++) {
+                    home |= children.get(i).safe ? 1 << i : 0;
+                }
+                for (ServerPlayer player : online()) {
+                    SaveData.of(player.getUUID()).emberKids = home;
+                }
+                if (home == ALL_KIDS) {
+                    bigTent(level);
+                    online().forEach(p -> title(p, "§6Everyone is home", "The big tent is yours"));
+                }
+                SaveData.save();
                 continue;
             }
             walk(level, child.bot, leader != null && leader.position().distanceTo(child.bot.pos()) > 2.5
@@ -509,18 +815,20 @@ final class Emberwood extends MiniGame {
         }
         Vec3 goal;
         if (lit(me) || now < scaredUntil) {
-            // Firelight drives it off.
-            goal = me.add(me.subtract(spot(0, 1, 0)).multiply(1, 0, 1).normalize().scale(8));
+            // Firelight, and the flashlight, drive it off.
+            Vec3 from = now < scaredUntil ? scaredFrom : spot(0, 1, 0);
+            goal = me.add(me.subtract(from).multiply(1, 0, 1).normalize().scale(8));
         } else if (prey != null) {
             goal = prey.position();
         } else {
             double a = now * 0.008;
             goal = spot(Math.cos(a) * (light() + 5), 1, Math.sin(a) * (light() + 5));
         }
-        walk(level, hollow, goal, lit(me) ? 0.3 : 0.17 + nights * 0.0006);
-        if (prey != null && prey.position().distanceTo(me) < 2.2 && now >= hollowReadyAt) {
+        walk(level, hollow, goal, lit(me) || now < scaredUntil ? 0.3 : 0.17 + nights * 0.0006);
+        if (prey != null && now >= scaredUntil && prey.position().distanceTo(me) < 2.2 && now >= hollowReadyAt) {
             hollowReadyAt = now + 40;
             scaredUntil = now + 30;
+            scaredFrom = prey.position();
             hollow.body.swing(InteractionHand.MAIN_HAND, true);
             sound(level, me, SoundEvents.WARDEN_ATTACK_IMPACT, 0.8f);
             hurt(level, prey, 35);
@@ -558,6 +866,9 @@ final class Emberwood extends MiniGame {
     }
 
     private void hurt(ServerLevel level, ServerPlayer player, float amount) {
+        if (Eternal.in(player)) {
+            return;
+        }
         Camper camper = campers.get(player.getUUID());
         camper.health -= amount;
         sound(level, player.position(), SoundEvents.PLAYER_HURT, 1f);

@@ -279,6 +279,9 @@ public final class MechBattles {
         if (victim == null) {
             return;
         }
+        if (Eternal.in(victim.body)) {
+            return;
+        }
         int part = victim.state.partAt((at.y - victim.body.getY()) / victim.body.getBbHeight(), sideOf(victim, at));
         apply(attacker, victim, victim.state.damage(part, weapon.damage()), at);
         if (!cannon) {
@@ -311,6 +314,9 @@ public final class MechBattles {
             }
         }
         if (victim == null) {
+            return;
+        }
+        if (Eternal.in(victim.body)) {
             return;
         }
         MechState.Damage damage = victim.state.rip();

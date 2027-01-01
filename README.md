@@ -96,7 +96,7 @@ from the work shift), take cutters from the guard room locker, cut the rusted ba
 Guards click prisoners who are somewhere they shouldn't be.
 
 ### Last Line
-A 5 km train ride across a desert boxed in by its own sky. Click the firebox to feed it coal and right
+A 10 km train ride across a desert boxed in by its own sky. Click the firebox to feed it coal and right
 click to shoot. Every 500 m a ghost town appears: loot it, see the doctor or trader, then click the
 firebox to leave. Husks only come out at night. At the back of the train you can buy walls, a faster
 engine (towns arrive sooner), then a rifle and a minigun that never runs out.
@@ -104,7 +104,17 @@ engine (towns arrive sooner), then a rifle and a minigun that never runs out.
 ### Emberwood
 Survive 99 nights. Punch trees for wood and feed the campfire, pick berries (right click to eat), and walk
 lost campers home so each night counts for more. At night the Hollow hunts anyone outside the firelight.
-The world's clock follows the forest while you are there. Your night count is saved.
+The world's clock follows the forest while you are there.
+
+Spend wood on the signs by the south gate: walls (the gates open for you), four outposts that are safe
+places out in the forest, a wood farmer that cuts one log a second, an iron axe that chops twice as fast,
+and a flashlight that drives the Hollow off while you hold it (slot 2). Each camper you bring home gets a
+tent, and all four earn you the big one. Nights, upgrades and campers are saved.
+
+## Eternal Mode
+Operators (or anyone in a private single-player world) can switch this on with the button at the bottom of
+the game book. The next game joined starts with the best of everything, and nothing can knock you out.
+It plays on a copy of your progress, so your real save is left as it was.
 
 ## Lobby
 A newly created world starts you in a sky plaza with an archway to each game. `/rovia leave` in a game

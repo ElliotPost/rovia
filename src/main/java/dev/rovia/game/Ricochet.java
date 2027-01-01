@@ -260,7 +260,8 @@ final class Ricochet extends MiniGame {
             botWillParry = RANDOM.nextDouble() < target.skill - (speed - 0.45) * 0.28;
         }
         if (distance < Math.max(1.4, speed * 1.2)) {
-            boolean parried = target.bot != null ? botWillParry : now <= target.parryUntil;
+            boolean parried = target.bot != null ? botWillParry
+                    : SaveData.boosted(target.player) || now <= target.parryUntil;
             if (parried) {
                 parry(level, left);
             } else {

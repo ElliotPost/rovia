@@ -7,6 +7,8 @@ import dev.rovia.net.ActionPayload;
 import dev.rovia.net.AnimationPayload;
 import dev.rovia.net.StatePayload;
 import dev.rovia.net.JoinPayload;
+import dev.rovia.net.EternalPayload;
+import dev.rovia.game.Eternal;
 import dev.rovia.game.LanternHalls;
 import dev.rovia.game.GameBook;
 import dev.rovia.net.MechPayload;
@@ -48,8 +50,9 @@ public final class Rovia implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ActionPayload.TYPE, ActionPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(StatePayload.TYPE, StatePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(AnimationPayload.TYPE, AnimationPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(EternalPayload.TYPE, EternalPayload.CODEC);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-                !Panel.isInCutscene(entity) && !EggHeist.isPlaying(entity)
+                !Panel.isInCutscene(entity) && !Eternal.in(entity) && !EggHeist.isPlaying(entity)
                         && !MechBattles.isMech(entity) && !LanternHalls.isPlaying(entity)
                         && !dev.rovia.game.Mystery.isPlaying(entity) && !dev.rovia.game.Mystery.isGuest(entity)
                         && !dev.rovia.game.Disasters.isPlaying(entity) && !dev.rovia.game.Lobby.isPlaying(entity)

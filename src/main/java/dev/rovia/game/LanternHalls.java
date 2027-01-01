@@ -435,7 +435,7 @@ public final class LanternHalls {
             return false;
         }
         ServerLevel level = (ServerLevel) player.level();
-        if (locked && !haveKey) {
+        if (locked && !haveKey && !Eternal.in(player)) {
             say(player, "Locked. The key is in one of the drawers.");
             sound(level, player.position(), SoundEvents.CHEST_LOCKED, 1f);
             return true;
@@ -491,6 +491,9 @@ public final class LanternHalls {
     }
 
     private static void frighten(ServerLevel level, ServerPlayer player, String reason) {
+        if (Eternal.in(player)) {
+            return;
+        }
         nerve--;
         sound(level, player.position(), SoundEvents.PLAYER_HURT, 0.7f);
         player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 60, 0, false, false, false));

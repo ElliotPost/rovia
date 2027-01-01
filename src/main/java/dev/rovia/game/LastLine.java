@@ -38,14 +38,14 @@ final class LastLine extends MiniGame {
     private static final int LONG = 28;
     private static final int SKY = 14;
     private static final int STOP_EVERY = 500;
-    private static final int GOAL = 5000;
+    private static final int GOAL = 10_000;
     private static final int DAY = 1200;
     private static final int NIGHT = 700;
 
     private enum Gun {
         REVOLVER("Revolver", Items.CROSSBOW, 8, 6, 2, 0),
         RIFLE("Rifle", Items.SPYGLASS, 6, 12, 5, 80),
-        MINIGUN("Minigun", Items.BLAZE_ROD, 2, 0, 2, 220);
+        MINIGUN("Minigun", Items.BREEZE_ROD, 2, 0, 2, 220);
 
         final String title;
         final Item item;
@@ -266,6 +266,15 @@ final class LastLine extends MiniGame {
             newRun(level);
         }
         riders.put(player.getUUID(), new Rider());
+        if (Eternal.in(player)) {
+            gun = Gun.MINIGUN;
+            walls = true;
+            engine = ENGINE_COST.length;
+            money = 999_999;
+            coal = 999;
+            fitWalls(level);
+            labelUpgrades();
+        }
         arm(player);
         sendToStart(player, level);
         if (!night) {
@@ -640,7 +649,7 @@ final class LastLine extends MiniGame {
         }
         boolean moving = !stopped && fuel > 0;
         if (moving) {
-            fuel = Math.max(0, fuel - 0.05);
+            fuel = online().stream().anyMatch(Eternal::in) ? 100 : Math.max(0, fuel - 0.05);
             distance += 0.5 + engine * 0.2;
             for (Iterator<Scenery> it = scenery.iterator(); it.hasNext();) {
                 Scenery s = it.next();
@@ -745,6 +754,9 @@ final class LastLine extends MiniGame {
     }
 
     private void hurt(ServerLevel level, ServerPlayer player, float amount) {
+        if (Eternal.in(player)) {
+            return;
+        }
         Rider rider = riders.get(player.getUUID());
         if (rider == null) {
             return;

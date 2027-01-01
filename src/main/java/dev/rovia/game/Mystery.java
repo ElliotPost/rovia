@@ -348,6 +348,13 @@ public final class Mystery {
         }
         List<Actor> order = new ArrayList<>(ACTORS);
         Collections.shuffle(order, RANDOM);
+        // Eternal players get the revolver, the best thing in the house.
+        for (int i = 0; i < order.size(); i++) {
+            if (order.get(i).player != null && SaveData.boosted(order.get(i).player)) {
+                Collections.swap(order, i, 1);
+                break;
+            }
+        }
         order.get(0).role = Role.STALKER;
         order.get(1).role = Role.WARDEN;
         order.get(0).readyAt = now + 160;
@@ -392,6 +399,9 @@ public final class Mystery {
     }
 
     private static void eliminate(ServerLevel level, Actor actor, boolean leaveBody) {
+        if (actor.player != null && SaveData.boosted(actor.player)) {
+            return;
+        }
         actor.alive = false;
         Vec3 where = actor.body != null ? actor.body.position()
                 : playerOf(level, actor) != null ? playerOf(level, actor).position() : null;
@@ -493,7 +503,7 @@ public final class Mystery {
         }
         ServerLevel level = (ServerLevel) player.level();
         if (actor.role == Role.WARDEN) {
-            actor.readyAt = now + 50;
+            actor.readyAt = now + (Eternal.in(player) ? 5 : 50);
             shoot(level, actor, player.getEyePosition(), player.getLookAngle());
         } else if (actor.role == Role.STALKER) {
             actor.readyAt = now + 140;
