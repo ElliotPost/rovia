@@ -234,7 +234,9 @@ public final class Disasters {
             b.set(at[0], 1 + step / 2, at[1], step % 2 == 0 ? Blocks.STONE_BRICK_SLAB : isle.tower);
         }
         b.fill(-14, 13, -14, -8, 13, -8, isle.planks);
-        b.fill(-13, 13, -12, -13, 13, -11, Blocks.AIR);
+        // Open above the top of the stair, with headroom for the last few steps.
+        b.fill(-9, 13, -13, -9, 13, -10, Blocks.AIR);
+        b.set(-10, 13, -13, Blocks.AIR);
         // A two storey house with a stair to the roof.
         for (int y = 1; y <= 8; y++) {
             for (int x = 5; x <= 13; x++) {

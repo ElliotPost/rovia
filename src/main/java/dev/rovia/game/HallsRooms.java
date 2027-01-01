@@ -1,8 +1,12 @@
 package dev.rovia.game;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -120,13 +124,40 @@ final class HallsRooms {
         }
         trim(kind);
         // A chest of drawers only goes where nothing else was put.
-        room.drawerSpots.removeIf(spot -> !level.getBlockState(spot).isAir());
+        // It must also be somewhere you can walk up to, or a key in it could never be had.
+        Set<BlockPos> walkable = walkable();
+        Set<BlockPos> seen = new HashSet<>();
+        room.drawerSpots.removeIf(spot -> !level.getBlockState(spot).isAir() || !seen.add(spot)
+                || Direction.Plane.HORIZONTAL.stream().noneMatch(side -> walkable.contains(spot.relative(side))));
         lamps();
         if (kind != Kind.ELEVATOR) {
             BlockState door = Blocks.DARK_OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
             level.setBlock(at(room.x1, 1, 0), door, Block.UPDATE_CLIENTS);
             level.setBlock(at(room.x1, 2, 0), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.UPDATE_CLIENTS);
         }
+    }
+
+    /** Floor cells reachable from the way in, stepping over anything one block high. */
+    private Set<BlockPos> walkable() {
+        Set<BlockPos> found = new HashSet<>();
+        Deque<BlockPos> next = new ArrayDeque<>();
+        next.add(at(room.x0 + 1, 1, 0));
+        while (!next.isEmpty()) {
+            BlockPos cell = next.poll();
+            boolean inside = cell.getX() > room.x0 && cell.getX() < room.x1
+                    && Math.abs(cell.getZ() - Games.HALLS_START.getZ()) <= REACH;
+            // Either the cell is clear to walk through, or it is one block to climb over.
+            if (inside && clear(cell.above()) && (clear(cell) || clear(cell.above(2))) && found.add(cell)) {
+                Direction.Plane.HORIZONTAL.forEach(side -> next.add(cell.relative(side)));
+            }
+        }
+        // Only cells you stand in at floor level can be searched from.
+        found.removeIf(cell -> !clear(cell));
+        return found;
+    }
+
+    private boolean clear(BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
     }
 
     private void set(int x, int y, int z, Block block) {

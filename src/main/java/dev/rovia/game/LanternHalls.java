@@ -604,8 +604,25 @@ public final class LanternHalls {
                 return;
             }
         }
+        if (now % 20 == 0) {
+            keepKey();
+        }
         tickThreat(level);
         tickStatue(level);
+    }
+
+    /** A locked door with no key left anywhere would end the run, so one is put back. */
+    private static void keepKey() {
+        if (!locked || haveKey
+                || SPOTS.stream().anyMatch(s -> (s.kind == Kind.KEY || s.loot == Loot.KEY) && !s.box.isRemoved())) {
+            return;
+        }
+        List<Spot> left = SPOTS.stream().filter(s -> s.kind == Kind.DRAWER && !s.box.isRemoved()).toList();
+        if (left.isEmpty()) {
+            locked = false;
+        } else {
+            left.get(RANDOM.nextInt(left.size())).loot = Loot.KEY;
+        }
     }
 
     private static void tickThreat(ServerLevel level) {
