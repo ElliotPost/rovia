@@ -47,7 +47,8 @@ public final class HubScreen extends Screen {
         {"Driftworks", "boat", "Build a raft, find gold"},
         {"Ricochet", "ricochet", "Parry the homing ball"},
         {"Blackout Lab", "blackout", "Hack, hide, escape"},
-        {"Ironbar Yard", "ironbar", "Break out, or guard"}};
+        {"Ironbar Yard", "ironbar", "Break out, or guard"},
+        {"Last Line", "lastline", "Ride the wasteland"}};
 
     private final List<Button> nav = new ArrayList<>();
     private final List<Button> games = new ArrayList<>();
@@ -255,6 +256,19 @@ public final class HubScreen extends Screen {
                 box(graphics, left, top, p, bar, 1, 1, 17, 0xFF2A2D34);
             }
             box(graphics, left, top, p, 0, 4, 30, 1, 0xFF2A2D34);
+        } else if (index == 10) {
+            // A locomotive under a low sun.
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFFF0A860, 0xFF7A3B4E);
+            box(graphics, left, top, p, 22, 3, 4, 4, 0xFFFFE6A0);
+            box(graphics, left, top, p, 0, 15, 30, 3, 0xFFB9894E);
+            box(graphics, left, top, p, 5, 8, 13, 5, 0xFF17181D);
+            box(graphics, left, top, p, 16, 5, 7, 8, 0xFF23252C);
+            box(graphics, left, top, p, 18, 7, 3, 3, 0xFFFFC857);
+            box(graphics, left, top, p, 7, 5, 2, 3, 0xFF17181D);
+            box(graphics, left, top, p, 6, 2, 3, 2, 0x90E8E4E0);
+            for (int wheel = 6; wheel < 23; wheel += 6) {
+                box(graphics, left, top, p, wheel, 13, 3, 2, 0xFF6D7078);
+            }
         } else {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF8FD6F0, 0xFF2F7FB0);
             box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);

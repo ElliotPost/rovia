@@ -37,6 +37,7 @@ public final class Lobby {
         new Gate("ricochet", "Ricochet", Blocks.MAGENTA_CONCRETE, Blocks.MAGENTA_STAINED_GLASS, -23, 14, true),
         new Gate("blackout", "Blackout Lab", Blocks.WHITE_CONCRETE, Blocks.LIGHT_GRAY_STAINED_GLASS, 23, 14, true),
         new Gate("ironbar", "Ironbar Yard", Blocks.ORANGE_CONCRETE, Blocks.ORANGE_STAINED_GLASS, -23, -13, true),
+        new Gate("lastline", "Last Line", Blocks.TERRACOTTA, Blocks.BROWN_STAINED_GLASS, 23, -13, true),
     };
 
     private static final Set<UUID> PLAYERS = new java.util.HashSet<>();

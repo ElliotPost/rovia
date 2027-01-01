@@ -269,7 +269,10 @@ abstract class MiniGame {
     final void walk(ServerLevel level, Bot bot, Vec3 goal, double speed) {
         Vec3 step = Vec3.ZERO;
         if (goal != null && bot.pos().subtract(goal).horizontalDistance() > 0.4) {
-            if (now - bot.plannedAt >= 10) {
+            // The floor plan is one storey; a climb is walked straight at.
+            if (Math.abs(goal.y - bot.pos().y) > 0.8) {
+                bot.path.clear();
+            } else if (now - bot.plannedAt >= 10) {
                 bot.plannedAt = now;
                 plan(level, bot, goal);
             }

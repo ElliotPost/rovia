@@ -50,6 +50,9 @@ public final class SaveData {
         public int ironbarEscapes;
         public int ironbarArrests;
         public long ironbarMoney;
+        public int lineBest;
+        public int lineWins;
+        public int lineKills;
     }
 
     private static final class Data {
