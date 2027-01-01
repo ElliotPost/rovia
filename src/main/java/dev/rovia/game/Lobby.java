@@ -35,6 +35,7 @@ public final class Lobby {
         new Gate(Games.MANOR, "Midnight Manor", Blocks.PURPLE_CONCRETE, Blocks.PURPLE_STAINED_GLASS, 18, -5, true),
         new Gate(Games.ISLE, "Calamity Isle", Blocks.GREEN_CONCRETE, Blocks.LIME_STAINED_GLASS, 18, 5, true),
         new Gate("ricochet", "Ricochet", Blocks.MAGENTA_CONCRETE, Blocks.MAGENTA_STAINED_GLASS, -23, 14, true),
+        new Gate("blackout", "Blackout Lab", Blocks.WHITE_CONCRETE, Blocks.LIGHT_GRAY_STAINED_GLASS, 23, 14, true),
     };
 
     private static final Set<UUID> PLAYERS = new java.util.HashSet<>();

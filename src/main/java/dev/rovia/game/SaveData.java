@@ -46,6 +46,7 @@ public final class SaveData {
         public int boatFinishes;
         public int ricochetWins;
         public int ricochetKills;
+        public int labEscapes;
     }
 
     private static final class Data {

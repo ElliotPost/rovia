@@ -32,7 +32,7 @@ public final class Games {
     static final BlockPos MECH_CENTER = new BlockPos(2600, 200, 3800);
 
     /** The games built on MiniGame. */
-    static final List<MiniGame> MINIS = List.of(new Ricochet());
+    static final List<MiniGame> MINIS = List.of(new Ricochet(), new BlackoutLab());
 
     private static MiniGame mini(String id) {
         return MINIS.stream().filter(m -> m.id.equals(id)).findFirst().orElse(null);

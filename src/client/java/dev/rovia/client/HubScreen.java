@@ -45,7 +45,8 @@ public final class HubScreen extends Screen {
         {"Midnight Manor", "manor", "Who is the Stalker?"},
         {"Calamity Isle", "isle", "Outlive the disaster"},
         {"Driftworks", "boat", "Build a raft, find gold"},
-        {"Ricochet", "ricochet", "Parry the homing ball"}};
+        {"Ricochet", "ricochet", "Parry the homing ball"},
+        {"Blackout Lab", "blackout", "Hack, hide, escape"}};
 
     private final List<Button> nav = new ArrayList<>();
     private final List<Button> games = new ArrayList<>();
@@ -232,6 +233,17 @@ public final class HubScreen extends Screen {
             fighter(graphics, left, top, p, 3, 0xFF33C4D6);
             fighter(graphics, left, top, p, 25, 0xFFF2C94C);
             box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2D2440);
+        } else if (index == 8) {
+            // A lit terminal in the dark, and something tall behind it.
+            graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF0C1620, 0xFF1E2A30);
+            box(graphics, left, top, p, 20, 3, 5, 14, 0xFF07080C);
+            box(graphics, left, top, p, 21, 5, 1, 1, 0xFFFF4040);
+            box(graphics, left, top, p, 23, 5, 1, 1, 0xFFFF4040);
+            box(graphics, left, top, p, 5, 7, 11, 7, 0xFF8A93A0);
+            box(graphics, left, top, p, 6, 8, 9, 5, 0xFF1D5C3A);
+            box(graphics, left, top, p, 7, 9, 5, 1, 0xFF6CFFA0);
+            box(graphics, left, top, p, 7, 11, 7, 1, 0xFF6CFFA0);
+            box(graphics, left, top, p, 9, 14, 3, 3, 0xFF5A606C);
         } else {
             graphics.fillGradient(x + 2, y + 2, x + card.width - 2, y + art, 0xFF8FD6F0, 0xFF2F7FB0);
             box(graphics, left, top, p, 0, 15, 30, 3, 0xFF2F6E9E);
